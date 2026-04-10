@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="A Human Bridge profile preview with a style-aware prompt copy action.">
+    <title>Human Bridge Profile</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body data-page="profile">
+    <div class="ambient-grid" aria-hidden="true"></div>
+    <header class="site-header">
+      <a class="brand" href="index.html">
+        <span class="brand-mark"></span>
+        <span>Human Bridge</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="studio.html">Edit in Studio</a>
+        <a href="index.html">Home</a>
+      </nav>
+    </header>
+
+    <main class="profile-page">
+      <section class="profile-hero reveal">
+        <div>
+          <p class="eyebrow" id="profileLocation">San Francisco Bay Area / Beijing time friendly</p>
+          <h1 id="profileName">Tianyu</h1>
+          <p class="hero-lede" id="profileHeadline">AI builder exploring better ways for people to meet, ask, and collaborate.</p>
+        </div>
+        <div class="profile-copy-card">
+          <label for="profileStyle">Prompt style</label>
+          <select id="profileStyle" data-style-select>
+            <option value="editorial">Editorial</option>
+            <option value="warm">Warm intro</option>
+            <option value="operator">Operator</option>
+            <option value="interviewer">Interviewer</option>
+          </select>
+          <button class="button button-primary" type="button" data-copy-prompt>Copy agent prompt</button>
+          <p>The copied prompt asks intent first, then drafts the most useful next material.</p>
+        </div>
+      </section>
+
+      <section class="profile-body">
+        <article class="profile-section reveal">
+          <span>About</span>
+          <p id="profileSummary">I like turning fuzzy product ideas into crisp prototypes, especially where AI changes how people gather information, make decisions, or form relationships.</p>
+        </article>
+        <article class="profile-section reveal">
+          <span>Signals</span>
+          <ul id="profileProof"></ul>
+        </article>
+        <article class="profile-section reveal">
+          <span>Interests</span>
+          <ul id="profileInterests"></ul>
+        </article>
+        <article class="profile-section reveal">
+          <span>Come to me for</span>
+          <ul id="profileIntents"></ul>
+        </article>
+        <article class="profile-section reveal">
+          <span>Links</span>
+          <ul id="profileLinks"></ul>
+        </article>
+      </section>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite">Copied</div>
+  </body>
+</html>
+

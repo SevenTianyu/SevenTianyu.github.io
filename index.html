@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Human Bridge turns a compact biography into an elegant personal page and a prompt that helps other people start better conversations.">
+    <meta property="og:title" content="Human Bridge">
+    <meta property="og:description" content="Prompt native personal pages for warmer, sharper introductions.">
+    <meta property="og:image" content="assets/wordmark.svg">
+    <title>Human Bridge</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body data-page="home">
+    <div class="ambient-grid" aria-hidden="true"></div>
+    <header class="site-header">
+      <a class="brand" href="index.html" aria-label="Human Bridge home">
+        <span class="brand-mark"></span>
+        <span>Human Bridge</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="studio.html">Studio</a>
+        <a href="profile.html?sample=1">Sample page</a>
+        <a href="https://github.com/SevenTianyu/human-bridge">GitHub</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero-shell">
+        <div class="hero-copy reveal">
+          <p class="eyebrow">Prompt native personal pages</p>
+          <h1>Turn a small biography into an elegant bridge.</h1>
+          <p class="hero-lede">
+            Human Bridge helps people present themselves with restraint, taste, and utility. A visitor can copy a purpose-aware prompt, give it to an agent, and get the next artifact for a real connection.
+          </p>
+          <div class="hero-actions">
+            <a class="button button-primary" href="studio.html">Build a page</a>
+            <a class="button button-ghost" href="profile.html?sample=1">View sample</a>
+          </div>
+        </div>
+
+        <aside class="prompt-object reveal" aria-label="Prompt card preview">
+          <div class="object-topline">
+            <span>Bridge Prompt</span>
+            <span>copy ready</span>
+          </div>
+          <p>
+            Before researching this person, ask the visitor why they want to connect. Then generate the right next material: an interview outline, a hiring note, a warm intro, or a collaboration proposal.
+          </p>
+          <div class="object-footer">
+            <span>tone</span>
+            <strong>editorial / warm / operator</strong>
+          </div>
+        </aside>
+      </section>
+
+      <section class="section-grid">
+        <div>
+          <p class="eyebrow">The model</p>
+          <h2>Less homepage, more connection surface.</h2>
+        </div>
+        <div class="feature-stack">
+          <article class="feature-card">
+            <span>01</span>
+            <h3>Collect the raw person</h3>
+            <p>A compact studio asks for identity, traces, interests, proof points, and desired connection modes.</p>
+          </article>
+          <article class="feature-card">
+            <span>02</span>
+            <h3>Shape the public page</h3>
+            <p>The page keeps only what matters: a strong introduction, a few structured signals, and a calm visual rhythm.</p>
+          </article>
+          <article class="feature-card">
+            <span>03</span>
+            <h3>Copy the agent brief</h3>
+            <p>The visitor chooses a tone before copying. The prompt asks intent first, then drafts the right next step.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="gallery-strip" aria-label="Design notes">
+        <div class="gallery-panel panel-tall">
+          <span>Design note</span>
+          <p>Editorial typography, quiet contrast, and a single decisive action.</p>
+        </div>
+        <div class="gallery-panel">
+          <span>For sparse profiles</span>
+          <p>Even three honest signals should feel composed, not empty.</p>
+        </div>
+        <div class="gallery-panel panel-wide">
+          <span>For agents</span>
+          <p>The copied prompt turns a personal page into a structured research and writing workflow.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span>Human Bridge</span>
+      <span>Build warmer introductions with better context.</span>
+    </footer>
+  </body>
+</html>
+

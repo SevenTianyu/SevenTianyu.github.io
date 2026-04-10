@@ -1,48 +1,90 @@
-# Hi! 🤔
+<p align="center">
+  <img src="./assets/wordmark.svg" alt="Human Bridge wordmark" width="720">
+</p>
 
-This is my personal website, built with [Astro](https://astro.build/), [Solid](https://www.solidjs.com/) and [UnoCSS](https://github.com/antfu/unocss).
+<h1 align="center">Human Bridge</h1>
 
-The [previous version](https://github.com/Renovamen/renovamen.github.io/tree/vitesse) is built with [Vitesse](https://github.com/antfu/vitesse).
+<p align="center">
+  A prompt-native personal page builder for warmer introductions, sharper research, and better reasons to reach out.
+</p>
 
-Anyway, just have fun: [zxh.io](https://zxh.io)
+<p align="center">
+  <a href="./index.html">Landing</a> |
+  <a href="./studio.html">Studio</a> |
+  <a href="./profile.html">Profile preview</a> |
+  <a href="./docs/architecture.md">Architecture</a>
+</p>
 
+## What It Is
 
-&nbsp;
+Human Bridge turns a compact biography into two things:
 
-## Usage
+- An elegant personal page that feels composed even when the person has only a few public signals.
+- A copy-ready prompt that asks the visitor why they want to connect, then helps their agent draft the right next artifact.
 
-Clone the repo and install dependencies:
+The project was inspired by a simple interaction pattern: a personal page with a button that copies a prewritten agent prompt. Human Bridge extends that into a product surface where anyone can provide a few personal signals and generate a more intentional page.
+
+## Why It Exists
+
+Most personal pages either become overbuilt portfolios or underwhelming link lists. Human Bridge aims for a smaller, more useful shape:
+
+- Present the person with taste and restraint.
+- Make sparse information feel intentional rather than empty.
+- Help visitors state their purpose before they reach out.
+- Turn browsing into action: interview outline, warm intro, hiring brief, collaboration note, or invitation draft.
+
+## Current Prototype
+
+This first version is a zero-dependency static prototype:
+
+- `index.html` introduces the product and visual direction.
+- `studio.html` lets a creator enter profile signals.
+- `profile.html` renders a generated profile preview.
+- `app.js` stores the profile locally and builds prompt variants.
+- `docs/architecture.md` outlines the backend and LLM path.
+
+No build step is required.
 
 ```bash
-pnpm i
+python3 -m http.server 4173
 ```
 
-Start developing the site:
+Then open:
 
-```bash
-pnpm dev
+```text
+http://localhost:4173
 ```
 
-Build for production with minification:
+## Design Direction
 
-```bash
-pnpm build
-```
+The visual language is intentionally quiet and editorial: warm black, paper tones, brass accents, large serif type, precise borders, and a single decisive action. It borrows the feeling of a gallery index without copying the density of a portfolio page.
 
+The target is not "more content." The target is a better connective surface.
 
-&nbsp;
+## Prompt Behavior
 
-## Credits
+The copied prompt follows this sequence:
 
-- [antfu.me]( https://antfu.me/)
-- [qbb.sh](https://www.qbb.sh/)
-- [AstroPaper](https://github.com/satnaing/astro-paper)
-- [Vitepress](https://vitepress.vuejs.org/)
-- [Computer Modern Sans](https://checkmyworking.com/cm-web-fonts/)
+1. Ask the visitor why they want to connect.
+2. Use the creator's profile as context.
+3. Choose the right output format based on the visitor's purpose.
+4. Draft a useful next artifact in the selected tone.
 
+Current prompt styles:
 
-&nbsp;
+- Editorial
+- Warm intro
+- Operator
+- Interviewer
 
-## License
+## Next Build
 
-[MIT](LICENSE)
+The natural next step is to replace the in-browser profile shaping with a backend pipeline:
+
+- Parse raw user inputs into structured profile JSON.
+- Use an LLM to write page sections without inventing details.
+- Generate multiple prompt variants.
+- Publish a shareable page at a stable slug.
+- Add auth, private drafts, and deployment.
+
+Human Bridge should make it easier to show yourself without performing, and easier to reach out without being vague.
