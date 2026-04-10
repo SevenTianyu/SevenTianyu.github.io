@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Create a Human Bridge profile from a small set of personal signals.">
+    <title>Human Bridge Studio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../styles.css">
+    <script src="../app.js" defer></script>
+  </head>
+  <body data-page="studio">
+    <div class="ambient-grid" aria-hidden="true"></div>
+    <header class="site-header">
+      <a class="brand" href="index.html">
+        <span class="brand-mark"></span>
+        <span>Human Bridge</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="index.html">Home</a>
+        <a href="profile.html?sample=1">Sample page</a>
+        <a class="lang-switch" href="../studio.html">中文</a>
+      </nav>
+    </header>
+
+    <main class="studio-layout">
+      <section class="studio-intro reveal">
+        <p class="eyebrow">Studio</p>
+        <h1>Give the page a few honest signals.</h1>
+        <p>
+          This first prototype runs fully in the browser. Later, the same shape can be passed to a backend parser and an LLM page writer.
+        </p>
+      </section>
+
+      <section class="studio-workspace">
+        <form class="profile-form reveal" id="profileForm">
+          <label>
+            Display name
+            <input name="name" value="Tianyu" autocomplete="name">
+          </label>
+          <label>
+            One-line identity
+            <input name="headline" value="AI builder exploring better ways for people to meet, ask, and collaborate.">
+          </label>
+          <label>
+            Location or context
+            <input name="location" value="San Francisco Bay Area / Beijing time friendly">
+          </label>
+          <label>
+            What should people come to you for?
+            <textarea name="summary" rows="4">I like turning fuzzy product ideas into crisp prototypes, especially where AI changes how people gather information, make decisions, or form relationships.</textarea>
+          </label>
+          <label>
+            Signals and proof points
+            <textarea name="proof" rows="4">Built multiple AI product experiments. Researches agent workflows. Writes long-form thinking about technology and human connection.</textarea>
+          </label>
+          <label>
+            Interests
+            <textarea name="interests" rows="3">AI-native software, personal knowledge systems, creator tools, interviews, thoughtful introductions</textarea>
+          </label>
+          <label>
+            Preferred connection modes
+            <textarea name="intents" rows="3">Interview me, invite me to brainstorm, propose a collaboration, ask for product feedback</textarea>
+          </label>
+          <label>
+            Public links or handles
+            <textarea name="links" rows="3">GitHub: https://github.com/SevenTianyu
+Website: coming soon</textarea>
+          </label>
+          <label>
+            Default prompt style
+            <select name="style" data-style-select>
+              <option value="editorial">Editorial</option>
+              <option value="warm">Warm intro</option>
+              <option value="operator">Operator</option>
+              <option value="interviewer">Interviewer</option>
+            </select>
+          </label>
+          <div class="form-actions">
+            <button class="button button-primary" type="submit">Generate page</button>
+            <button class="button button-ghost" type="button" data-copy-prompt>Copy prompt</button>
+          </div>
+        </form>
+
+        <aside class="studio-preview reveal" aria-live="polite">
+          <p class="eyebrow">Live preview</p>
+          <h2 id="studioPreviewName">Tianyu</h2>
+          <p id="studioPreviewHeadline">AI builder exploring better ways for people to meet, ask, and collaborate.</p>
+          <div class="mini-divider"></div>
+          <p id="studioPreviewSummary">I like turning fuzzy product ideas into crisp prototypes, especially where AI changes how people gather information, make decisions, or form relationships.</p>
+          <a class="text-link" href="profile.html">Open profile preview</a>
+        </aside>
+      </section>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite">Copied</div>
+  </body>
+</html>

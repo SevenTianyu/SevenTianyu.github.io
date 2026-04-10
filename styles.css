@@ -27,6 +27,11 @@ html {
   scroll-behavior: smooth;
 }
 
+html[lang^="zh"] {
+  --serif: "Noto Serif SC", "Songti SC", "STSong", serif;
+  --sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
 body {
   min-height: 100vh;
   margin: 0;
@@ -122,9 +127,21 @@ textarea {
   transition: color 180ms ease, opacity 180ms ease;
 }
 
+.lang-switch {
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
 .nav-links a:hover,
 .text-link:hover {
   color: var(--paper);
+}
+
+.lang-switch:hover {
+  border-color: var(--gold);
 }
 
 main {
@@ -249,6 +266,34 @@ main {
   font-weight: 900;
   letter-spacing: 0.18em;
   text-transform: uppercase;
+}
+
+html[lang^="zh"] .brand,
+html[lang^="zh"] .nav-links,
+html[lang^="zh"] .site-footer,
+html[lang^="zh"] .eyebrow,
+html[lang^="zh"] .object-topline,
+html[lang^="zh"] .object-footer,
+html[lang^="zh"] .gallery-panel span,
+html[lang^="zh"] .feature-card span,
+html[lang^="zh"] .profile-section span,
+html[lang^="zh"] .profile-copy-card label,
+html[lang^="zh"] .profile-form label {
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+
+html[lang^="zh"] .hero-copy h1,
+html[lang^="zh"] .studio-intro h1,
+html[lang^="zh"] .profile-hero h1,
+html[lang^="zh"] .prompt-object p,
+html[lang^="zh"] .gallery-panel p,
+html[lang^="zh"] .section-grid h2,
+html[lang^="zh"] .studio-preview h2,
+html[lang^="zh"] .feature-card h3,
+html[lang^="zh"] .profile-section p {
+  letter-spacing: 0;
+  line-height: 1.12;
 }
 
 .object-topline,
@@ -639,4 +684,3 @@ select {
     text-align: center;
   }
 }
-
