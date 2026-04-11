@@ -19,7 +19,7 @@
         <span>Human Bridge</span>
       </a>
       <nav class="nav-links" aria-label="主导航">
-        <a href="studio.html">编辑资料</a>
+        <a id="profileEditLink" href="studio.html">编辑资料</a>
         <a href="index.html">首页</a>
         <a class="lang-switch" href="en/profile.html">English</a>
       </nav>
@@ -40,7 +40,10 @@
             <option value="operator">操盘视角</option>
             <option value="interviewer">采访者</option>
           </select>
-          <button class="button button-primary" type="button" data-copy-prompt>复制 agent 提示词</button>
+          <div class="profile-card-actions">
+            <button class="button button-primary" type="button" data-copy-prompt>复制 agent 提示词</button>
+            <button class="button button-ghost" type="button" data-copy-share>复制分享链接</button>
+          </div>
           <p>复制后的提示词会先追问联系意图，再生成最有帮助的下一份材料。</p>
         </div>
       </section>

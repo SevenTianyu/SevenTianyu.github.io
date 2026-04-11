@@ -7,12 +7,22 @@ function listFromText(value) {
     .filter(Boolean);
 }
 
+function trimText(value) {
+  return String(value || "").trim();
+}
+
+function listToText(value) {
+  return Array.isArray(value) ? value.join("\n") : String(value || "");
+}
+
 const localeConfig = {
   en: {
     storageKey: "human-bridge-profile-en",
     messages: {
       copied: "Copied",
-      promptCopied: "Prompt copied"
+      promptCopied: "Prompt copied",
+      jsonCopied: "Profile JSON copied",
+      shareCopied: "Share link copied"
     },
     contextLabels: {
       name: "Name",
@@ -48,7 +58,7 @@ const localeConfig = {
       headline: "AI builder exploring better ways for people to meet, ask, and collaborate.",
       location: "San Francisco Bay Area / Beijing time friendly",
       summary: "I like turning fuzzy product ideas into crisp prototypes, especially where AI changes how people gather information, make decisions, or form relationships.",
-      proof: "Built multiple AI product experiments. Researches agent workflows. Writes long-form thinking about technology and human connection.",
+      proof: "Built multiple AI product experiments\nResearches agent workflows\nWrites long-form thinking about technology and human connection",
       interests: "AI-native software, personal knowledge systems, creator tools, interviews, thoughtful introductions",
       intents: "Interview me, invite me to brainstorm, propose a collaboration, ask for product feedback",
       links: "GitHub: https://github.com/SevenTianyu\nWebsite: coming soon",
@@ -59,7 +69,9 @@ const localeConfig = {
     storageKey: "human-bridge-profile-zh-CN",
     messages: {
       copied: "已复制",
-      promptCopied: "提示词已复制"
+      promptCopied: "提示词已复制",
+      jsonCopied: "Profile JSON 已复制",
+      shareCopied: "分享链接已复制"
     },
     contextLabels: {
       name: "姓名",
@@ -95,7 +107,7 @@ const localeConfig = {
       headline: "AI 产品构建者，持续探索人与人如何更好地认识、提问与协作。",
       location: "旧金山湾区 / 北京时间友好",
       summary: "我喜欢把模糊的产品想法快速做成清晰原型，尤其是 AI 改变信息获取、判断和建立关系方式的场景。",
-      proof: "做过多个 AI 产品实验。长期研究 agent 工作流。持续写技术、产品和人与连接相关的长文。",
+      proof: "做过多个 AI 产品实验\n长期研究 agent 工作流\n持续写技术、产品和人与连接相关的长文",
       interests: "AI 原生软件，个人知识系统，创作者工具，访谈，克制而有效的介绍方式",
       intents: "采访我，邀请我一起 brainstorm，提出合作，找我聊产品反馈",
       links: "GitHub: https://github.com/SevenTianyu\n网站：即将上线",
@@ -108,6 +120,60 @@ const STORAGE_KEY = localeConfig.storageKey;
 const promptStyles = localeConfig.promptStyles;
 const sampleProfile = localeConfig.sampleProfile;
 
+function normalizeProfile(profile) {
+  return {
+    name: trimText(profile.name) || sampleProfile.name,
+    headline: trimText(profile.headline) || sampleProfile.headline,
+    location: trimText(profile.location) || sampleProfile.location,
+    summary: trimText(profile.summary) || sampleProfile.summary,
+    proof: listFromText(profile.proof),
+    interests: listFromText(profile.interests),
+    intents: listFromText(profile.intents),
+    links: listFromText(profile.links),
+    style: profile.style || sampleProfile.style || "editorial"
+  };
+}
+
+function denormalizeProfile(profile) {
+  return {
+    name: trimText(profile.name) || sampleProfile.name,
+    headline: trimText(profile.headline) || sampleProfile.headline,
+    location: trimText(profile.location) || sampleProfile.location,
+    summary: trimText(profile.summary) || sampleProfile.summary,
+    proof: listToText(profile.proof) || sampleProfile.proof,
+    interests: listToText(profile.interests) || sampleProfile.interests,
+    intents: listToText(profile.intents) || sampleProfile.intents,
+    links: listToText(profile.links) || sampleProfile.links,
+    style: profile.style || sampleProfile.style || "editorial"
+  };
+}
+
+function textToBase64Url(text) {
+  const bytes = new TextEncoder().encode(text);
+  const binary = Array.from(bytes, (byte) => String.fromCharCode(byte)).join("");
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function base64UrlToText(value) {
+  const padded = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padding = "=".repeat((4 - (padded.length % 4)) % 4);
+  const binary = atob(`${padded}${padding}`);
+  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+function encodeProfile(profile) {
+  return textToBase64Url(JSON.stringify(normalizeProfile(profile)));
+}
+
+function decodeProfile(value) {
+  try {
+    return denormalizeProfile(JSON.parse(base64UrlToText(value)));
+  } catch {
+    return null;
+  }
+}
+
 function readProfile() {
   const params = new URLSearchParams(window.location.search);
 
@@ -115,16 +181,24 @@ function readProfile() {
     return { ...sampleProfile };
   }
 
+  const encodedProfile = params.get("data");
+  if (encodedProfile) {
+    const sharedProfile = decodeProfile(encodedProfile);
+    if (sharedProfile) {
+      return { ...sampleProfile, ...sharedProfile };
+    }
+  }
+
   try {
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-    return stored ? { ...sampleProfile, ...stored } : { ...sampleProfile };
+    return stored ? denormalizeProfile({ ...sampleProfile, ...stored }) : { ...sampleProfile };
   } catch {
     return { ...sampleProfile };
   }
 }
 
 function writeProfile(profile) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(denormalizeProfile(profile)));
 }
 
 function formToProfile(form) {
@@ -140,6 +214,41 @@ function formToProfile(form) {
     links: data.get("links") || sampleProfile.links,
     style: data.get("style") || "editorial"
   };
+}
+
+function profileWithSelectedStyle(profile) {
+  const select = document.querySelector("[data-style-select]");
+  return {
+    ...profile,
+    style: select?.value || profile.style || sampleProfile.style || "editorial"
+  };
+}
+
+function serializeProfile(profile) {
+  return JSON.stringify(normalizeProfile(profileWithSelectedStyle(profile)), null, 2);
+}
+
+function buildPageUrl(pageName, profile) {
+  const url = new URL(pageName, window.location.href);
+  url.searchParams.set("data", encodeProfile(profileWithSelectedStyle(profile)));
+  return url.toString();
+}
+
+function syncLocaleSwitches(getProfile) {
+  const params = new URLSearchParams(window.location.search);
+  const isSample = params.get("sample") === "1";
+
+  document.querySelectorAll(".lang-switch").forEach((link) => {
+    const nextUrl = new URL(link.getAttribute("href"), window.location.href);
+
+    if (isSample) {
+      nextUrl.searchParams.set("sample", "1");
+    } else if (getProfile) {
+      nextUrl.searchParams.set("data", encodeProfile(profileWithSelectedStyle(getProfile())));
+    }
+
+    link.href = nextUrl.toString();
+  });
 }
 
 function profileContext(profile) {
@@ -255,6 +364,16 @@ function setText(id, value) {
   if (node) node.textContent = value || "";
 }
 
+function setHref(id, value) {
+  const node = document.getElementById(id);
+  if (node) node.href = value;
+}
+
+function setCode(id, value) {
+  const node = document.getElementById(id);
+  if (node) node.textContent = value || "";
+}
+
 function fillList(id, items) {
   const node = document.getElementById(id);
   if (!node) return;
@@ -269,11 +388,28 @@ function fillList(id, items) {
 function bindPromptButtons(getProfile) {
   document.querySelectorAll("[data-copy-prompt]").forEach((button) => {
     button.addEventListener("click", async () => {
-      const select = document.querySelector("[data-style-select]");
-      const profile = getProfile();
-      const styleKey = select?.value || profile.style || "editorial";
-      await copyText(buildPrompt(profile, styleKey));
+      const profile = profileWithSelectedStyle(getProfile());
+      await copyText(buildPrompt(profile, profile.style));
       showToast(localeConfig.messages.promptCopied);
+    });
+  });
+}
+
+function bindJsonButtons(getProfile) {
+  document.querySelectorAll("[data-copy-json]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      await copyText(serializeProfile(getProfile()));
+      showToast(localeConfig.messages.jsonCopied);
+    });
+  });
+}
+
+function bindShareButtons(getProfile) {
+  document.querySelectorAll("[data-copy-share]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const target = button.dataset.shareTarget || "profile.html";
+      await copyText(buildPageUrl(target, getProfile()));
+      showToast(localeConfig.messages.shareCopied);
     });
   });
 }
@@ -294,16 +430,23 @@ function initStudio() {
     setText("studioPreviewName", profile.name);
     setText("studioPreviewHeadline", profile.headline);
     setText("studioPreviewSummary", profile.summary);
+    setCode("studioJsonPreview", serializeProfile(profile));
+    setHref("studioPreviewLink", buildPageUrl("profile.html", profile));
+    syncLocaleSwitches(() => formToProfile(form));
   };
 
   form.addEventListener("input", updatePreview);
   form.addEventListener("submit", (event) => {
     event.preventDefault();
+    const profile = formToProfile(form);
+    writeProfile(profile);
     updatePreview();
-    window.location.href = "profile.html";
+    window.location.href = buildPageUrl("profile.html", profile);
   });
 
   bindPromptButtons(() => formToProfile(form));
+  bindJsonButtons(() => formToProfile(form));
+  bindShareButtons(() => formToProfile(form));
   updatePreview();
 }
 
@@ -322,7 +465,19 @@ function initProfile() {
   const styleSelect = document.getElementById("profileStyle");
   if (styleSelect) styleSelect.value = profile.style || "editorial";
 
-  bindPromptButtons(() => profile);
+  const getProfile = () => profileWithSelectedStyle(profile);
+  const syncProfileActions = () => {
+    setHref("profileEditLink", buildPageUrl("studio.html", getProfile()));
+    syncLocaleSwitches(getProfile);
+  };
+
+  if (styleSelect) {
+    styleSelect.addEventListener("input", syncProfileActions);
+  }
+
+  bindPromptButtons(getProfile);
+  bindShareButtons(getProfile);
+  syncProfileActions();
 }
 
 const page = document.body.dataset.page;

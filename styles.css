@@ -507,10 +507,45 @@ select {
   margin-bottom: 16px;
 }
 
+.preview-label {
+  display: inline-flex;
+  color: var(--gold);
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.json-preview {
+  margin: 18px 0 0;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: rgba(14, 12, 9, 0.5);
+  color: var(--paper);
+  font-size: 0.85rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .mini-divider {
   height: 1px;
   background: var(--line);
   margin: 28px 0;
+}
+
+.preview-actions,
+.profile-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.preview-actions .button,
+.profile-card-actions .button {
+  flex: 1 1 180px;
 }
 
 .text-link {
@@ -542,6 +577,11 @@ select {
 
 .profile-copy-card p {
   margin: 0;
+}
+
+html[lang^="zh"] .preview-label {
+  letter-spacing: 0.04em;
+  text-transform: none;
 }
 
 .profile-body {

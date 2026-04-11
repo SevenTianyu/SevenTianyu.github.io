@@ -19,7 +19,7 @@
         <span>Human Bridge</span>
       </a>
       <nav class="nav-links" aria-label="Primary navigation">
-        <a href="studio.html">Edit in Studio</a>
+        <a id="profileEditLink" href="studio.html">Edit in Studio</a>
         <a href="index.html">Home</a>
         <a class="lang-switch" href="../profile.html">中文</a>
       </nav>
@@ -40,7 +40,10 @@
             <option value="operator">Operator</option>
             <option value="interviewer">Interviewer</option>
           </select>
-          <button class="button button-primary" type="button" data-copy-prompt>Copy agent prompt</button>
+          <div class="profile-card-actions">
+            <button class="button button-primary" type="button" data-copy-prompt>Copy agent prompt</button>
+            <button class="button button-ghost" type="button" data-copy-share>Copy share link</button>
+          </div>
           <p>The copied prompt asks intent first, then drafts the most useful next material.</p>
         </div>
       </section>
