@@ -4,7 +4,7 @@ layout: default
 {% unless page.draft %}
 <main class="reading">
   <article>
-    <h1>{% include title.html item=page %}</h1>
+    {% include article-heading.html %}
     <div class="prose">
       {% assign marker = '<h2 id="experiment-appendix">Experiment appendix</h2>' %}
       {% assign sections = content | split: marker %}

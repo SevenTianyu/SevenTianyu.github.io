@@ -31,6 +31,9 @@ test('GitHub Pages renders uploaded Markdown, images, and only published posts',
     { name: 'note-1797678582321.md', title: 'An older note' },
     { name: 'a'.repeat(250) + '.md', title: '250 ASCII bytes' },
     { name: '树'.repeat(83) + '.md', title: '山坡与山顶，“慢慢走” & "words"！' },
+    { name: 'two-thoughts.md', title: 'The path looked clear. The map & compass told another story.' },
+    { name: 'long.md', title: 'What happened when I took a different route across the hill' },
+    { name: 'name.md', title: 'I took a walk with Dr. Walker through a beautiful alpine valley.' },
     { name: 'Upper_Case.md', title: 'Case & punctuation: “one”, two…' }
   ];
   for (const [i, post] of extra.entries()) {
@@ -54,6 +57,12 @@ test('GitHub Pages renders uploaded Markdown, images, and only published posts',
   assert.deepEqual(listings('writing.html'), links);
   for (const [, href] of links) assert.ok(existsSync(join(cwd, 'dist', href)), href);
   assert.deepEqual(JSON.parse(read('posts.json')), archive.map(({ name, title }) => ({ name, title })));
+  const paired = read('content/two-thoughts.html');
+  assert.ok(paired.includes('<h1 class="long-title"><span>The path looked clear.</span> <span>The map &amp; compass told another story.</span></h1>'));
+  assert.ok(paired.includes('<title>The path looked clear. The map &amp; compass told another story. · treeyeert</title>'));
+  for (const slug of ['long', 'name']) {
+    assert.match(read('content/' + slug + '.html'), /<h1 class="long-title">[^<]+<\/h1>/);
+  }
   assert.equal(existsSync(join(cwd, 'dist/content/hidden.html')), false);
   const plain = read('content/plain.html');
   assert.match(plain, /Content-Security-Policy" content="script-src 'none'/);

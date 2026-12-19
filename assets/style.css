@@ -147,6 +147,21 @@ main:has(.introduction:only-child) + .colophon {
 /* Article and about pages */
 .reading, .reading + .colophon { max-width: 700px; margin-inline: auto; }
 .reading h1 { margin-bottom: 35px; text-wrap: balance; }
+.reading article h1 { overflow-wrap: anywhere; }
+.reading h1.long-title {
+  margin-bottom: .85em;
+  font-size: clamp(1.45rem, min(7vw, 1.125rem + 2.05vw), 2.1875rem);
+  font-weight: 500;
+  line-height: 1.18;
+  letter-spacing: -.022em;
+}
+.long-title > span { display: block; text-wrap: balance; }
+.long-title > span + span {
+  margin-top: .09em;
+  font-style: italic;
+  font-weight: 400;
+  color: var(--blue);
+}
 .prose {
   font-size: 18px;
   line-height: 2;

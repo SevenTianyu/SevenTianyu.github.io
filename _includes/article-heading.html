@@ -1,0 +1,18 @@
+{%- capture heading -%}{% include title.html item=page %}{%- endcapture -%}
+{%- assign length = page.title | strip_html | size -%}
+{%- if length >= 44 -%}
+  {%- comment -%}
+    Treat two full sentences as a pair. The separator cannot appear in the
+    escaped heading. Leave short fragments and abbreviations like Dr. intact.
+  {%- endcomment -%}
+  {%- assign parts = heading | replace: '. ', '.<br>' | replace: '? ', '?<br>' | replace: '! ', '!<br>' | split: '<br>' -%}
+  {%- assign ending = heading | slice: -1 -%}
+  {%- assign word = parts.first | split: ' ' | last -%}
+  {%- if parts.size == 2 and parts.first.size >= 14 and parts.last.size >= 14 and word.size > 4 and '.!?' contains ending -%}
+    <h1 class="long-title"><span>{{ parts.first }}</span> <span>{{ parts.last }}</span></h1>
+  {%- else -%}
+    <h1 class="long-title">{{ heading }}</h1>
+  {%- endif -%}
+{%- else -%}
+  <h1>{{ heading }}</h1>
+{%- endif -%}
