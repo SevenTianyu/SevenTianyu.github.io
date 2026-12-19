@@ -50,6 +50,8 @@ for (const button of buttons) {
   button.addEventListener('click', () => { location.hash = encodeURIComponent(button.value); });
 }
 if (filters) {
+  // Back/Forward may change the sort query and category together without a hashchange.
+  window.addEventListener('popstate', showCategory);
   window.addEventListener('hashchange', showCategory);
   showCategory();
   filters.hidden = false;

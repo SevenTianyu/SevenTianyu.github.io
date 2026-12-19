@@ -179,6 +179,15 @@ test('GitHub Pages renders uploaded Markdown, images, and only published posts',
     assert.equal(await outline(), 'none');
     assert.deepEqual(await order(), days);
     assert.match(page.url(), /writing\.html#Essays$/);
+    await page.locator('button[value="Tech"]').tap();
+    await page.locator('button[value="Tech"][aria-pressed="true"]').waitFor();
+    await page.locator('label[for="oldest"]').tap();
+    await page.goBack();
+    assert.ok(await newest.isChecked());
+    assert.deepEqual(await order(), days);
+    await page.goForward();
+    assert.ok(await page.getByRole('radio', { name: 'Oldest first' }).isChecked());
+    assert.equal(await page.locator('button[value="Tech"]').getAttribute('aria-pressed'), 'true');
   });
 });
 
