@@ -3,6 +3,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  {% if page.layout == 'article' %}<meta http-equiv="Content-Security-Policy" content="script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">{% endif %}
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% unless page.section == 'home' %}{% include title.html item=page %} · {% endunless %}{{ site.title }}</title>
   <link rel="icon" href="{{ root }}assets/logo.svg" type="image/svg+xml">

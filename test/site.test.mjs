@@ -30,6 +30,7 @@ test('GitHub Pages renders uploaded Markdown, images, and only published posts',
   assert.deepEqual(listings('writing.html'), [...recent, ['Essays', 'content/plain.html']]);
   assert.equal(existsSync(join(cwd, 'dist/content/hidden.html')), false);
   const plain = read('content/plain.html');
+  assert.match(plain, /Content-Security-Policy" content="script-src 'none'/);
   assert.match(plain, /<h1>\s*Plain upload\s*<\/h1>/);
   assert.match(plain, /href="\.\.\/assets\/style\.css"/);
   assert.match(plain, /href="\.\.\/writing\.html"/);

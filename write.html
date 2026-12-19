@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'sha256-71OJUhYb328Y9GDyoo1VHRMor/u9W2YPGOprseXPog8='; style-src 'unsafe-inline'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow">
   <title>Write a post · treeyeert</title>
   <style>
@@ -21,14 +22,14 @@
     form { margin-top: 24px; }
     label, button { cursor: pointer; }
     label, legend { font-weight: 500; }
-    input, textarea, button { font: inherit; color: inherit; }
+    input, textarea, button, select { font: inherit; color: inherit; }
     :focus-visible { outline: 2px solid #bd4829; outline-offset: 3px; }
-    input[type=text], textarea {
+    input[type=text], input[type=password], textarea, select {
       display: block; width: 100%; min-width: 0; background: transparent;
       border: 0; border-bottom: 1px solid #c7cdd0; border-radius: 0; padding: 7px 0;
     }
     ::placeholder { color: #687383; opacity: 1; }
-    [hidden] { display: none; }
+    [hidden] { display: none !important; }
     #title { font-size: 21px; }
     fieldset {
       display: flex; flex-wrap: wrap; column-gap: 22px; align-items: center;
@@ -44,8 +45,12 @@
     }
     #body { margin-bottom: 0; }
     .images { margin-bottom: 18px; }
-    .images button, #open { text-decoration: underline; text-underline-offset: 4px; }
+    .images button, .tools button, .account button { text-decoration: underline; text-underline-offset: 4px; }
     .heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 18px; }
+    .tools, .account { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 16px; font-size: 14px; }
+    .account { color: #576274; margin-top: 4px; }
+    .account span { margin-right: auto; }
+    .account button { min-height: 40px; }
     #file-status { color: #bd4829; overflow-wrap: anywhere; }
     #file-status:empty { margin: 0; }
     .images p { margin: 0; }
@@ -56,11 +61,21 @@
     .filename { display: flex; align-items: baseline; margin-bottom: 18px; gap: 6px; }
     .actions { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 22px 0 12px; }
     button { border: 0; background: none; color: #254575; min-height: 44px; padding: 0; }
-    button[type=submit] { background: #254575; color: #fcfbf6; padding: 0 18px; border-radius: 3px; }
+    .primary { background: #254575; color: #fcfbf6; padding: 0 18px; border-radius: 3px; }
     button:hover { color: #bd4829; }
-    button[type=submit]:hover { color: #fcfbf6; background: #183865; }
-    #status { color: #254575; overflow-wrap: anywhere; }
-    #status:empty { margin: 0; }
+    .primary:hover { color: #fcfbf6; background: #183865; }
+    button:disabled { opacity: .55; cursor: default; }
+    #status, #result { color: #254575; overflow-wrap: anywhere; }
+    #status:empty, #result:empty { margin: 0; }
+    dialog { background: #fcfbf6; color: #202c3c; width: min(92vw, 465px); padding: clamp(18px, 5vw, 32px); border: 1px solid #c7cdd0; }
+    dialog::backdrop { background: rgb(32 44 60 / 38%); }
+    dialog h2 { font: 600 28px/1.25 Baskerville, Georgia, serif; margin: 0 0 15px; }
+    dialog p, dialog li { font-size: 15px; }
+    dialog ol { padding-left: 23px; margin-bottom: 20px; }
+    dialog li + li { margin-top: 8px; }
+    dialog .actions { margin-bottom: 0; }
+    dialog .error, #status.error { color: #a23d23; }
+    dialog select { margin: 12px 0; }
     @media (max-width: 480px) {
       body { padding-inline: 18px; }
       fieldset { column-gap: 16px; }
@@ -68,7 +83,7 @@
       small { display: block; margin: 0; }
       .actions { gap: 8px 12px; }
       button { font-size: 14px; }
-      button[type=submit] { padding: 0 10px; }
+      .primary { padding: 0 12px; }
     }
   </style>
 </head>
@@ -76,10 +91,19 @@
   <main>
     <div class="heading">
       <h1>Write a post</h1>
-      <button id="open" type="button">Open .md</button>
+      <div class="tools">
+        <button id="new-post" type="button" hidden>New post</button>
+        <button id="open" type="button">Open .md</button>
+        <button id="open-published" type="button" hidden>Open published</button>
+      </div>
       <input hidden id="source" type="file" accept=".md,text/markdown">
     </div>
-    <p>Start here or open a saved Markdown file. Text and images stay on your device. Download your post before closing this page.</p>
+    <p>Write in Markdown, paste images, then publish or download before leaving.</p>
+    <div class="account" hidden>
+      <span id="identity">Only SevenTianyu can publish.</span>
+      <button id="connect" type="button">Connect GitHub</button>
+      <button id="disconnect" type="button" hidden>Disconnect</button>
+    </div>
     <p id="file-status" role="status"></p>
     <form autocomplete="off" novalidate>
       <label for="title">Title</label>
@@ -106,18 +130,50 @@
         <span>.md</span>
       </div>
       <label><input type="checkbox" id="draft">Save as draft</label>
-      <p>Drafts stay off the site but remain visible in a public repository. Keep private drafts on your device. Uncheck this box before publishing.</p>
+      <p id="visibility">Published posts and their images are public on the site and in GitHub history.</p>
       <div class="actions">
+        <button id="publish" class="primary" type="button" hidden>Publish</button>
         <button type="submit">Download .md</button>
         <button type="button" id="copy">Copy Markdown</button>
       </div>
       <p id="status" role="status"></p>
+      <p id="result" role="status"></p>
       <textarea id="manual" aria-label="Markdown to copy" readonly hidden></textarea>
-      <p>To publish, <a href="https://github.com/SevenTianyu/SevenTianyu.github.io/upload/main/content" target="_blank" rel="noopener noreferrer">upload your .md file on GitHub</a> and commit it to <code>main</code>. GitHub Pages updates the site automatically.</p>
+      <p id="offline">To publish directly, open the <a href="https://seventianyu.github.io/write.html" target="_blank" rel="noopener noreferrer">online editor</a>.</p>
+      <p id="fallback">You can also <a href="https://github.com/SevenTianyu/SevenTianyu.github.io/upload/main/content" target="_blank" rel="noopener noreferrer">upload a Markdown file on GitHub</a>.</p>
     </form>
+    <dialog id="auth" aria-labelledby="auth-title">
+      <h2 id="auth-title">Connect GitHub</h2>
+      <p>Publishing is reserved for the owner of this site, <strong>SevenTianyu</strong>.</p>
+      <ol>
+        <li><a href="https://github.com/settings/personal-access-tokens/new?name=treeyeert%20publishing&amp;target_name=SevenTianyu&amp;contents=write&amp;expires_in=90" target="_blank" rel="noopener noreferrer">Create a fine-grained token on GitHub</a> or use one you already made for this site.</li>
+        <li>Choose <strong>Only select repositories</strong> and select <strong>SevenTianyu.github.io</strong>. Set <strong>Contents</strong> to <strong>Read and write</strong>. Leave other permissions at their defaults.</li>
+      </ol>
+      <form id="auth-form" autocomplete="off">
+        <label for="token">Fine-grained access token</label>
+        <input type="password" id="token" placeholder="github_pat_…" autocomplete="off" autocapitalize="none" spellcheck="false" required autofocus>
+        <p>Sent only to GitHub. This page forgets your token when you disconnect, reload or leave. Keep a copy in your password manager.</p>
+        <p role="status" id="auth-status" class="error"></p>
+        <div class="actions">
+          <button class="primary" id="authorize">Connect</button>
+          <button type="button" id="cancel-auth">Cancel</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="library" aria-labelledby="library-title">
+      <h2 id="library-title">Open published post</h2>
+      <label for="post-list">Markdown file on GitHub</label>
+      <select id="post-list"></select>
+      <p id="library-status" role="status"></p>
+      <div class="actions">
+        <button class="primary" type="button" id="load-post">Open</button>
+        <button type="button" id="cancel-library">Cancel</button>
+      </div>
+    </dialog>
   </main>
-  <script>
-    const form = document.querySelector('form');
+  <script type="module">
+    const byId = id => document.getElementById(id);
+    const form = document.querySelector('main > form');
     const { title, body, slug, draft, category } = form.elements;
     const statusLine = document.getElementById('status');
     const manual = document.getElementById('manual');
@@ -135,6 +191,78 @@
     const source = document.getElementById('source');
     const openButton = document.getElementById('open');
     const fileStatus = document.getElementById('file-status');
+    const publish = byId('publish');
+    const auth = byId('auth');
+    const library = byId('library');
+    const result = byId('result');
+    const online = location.origin === 'https://seventianyu.github.io' &&
+      location.pathname === '/write.html' && window.top === window.self && !window.opener;
+    const validName = name => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(name) && name.length <= 80 && !reserved.includes(name);
+    let access = '';
+    let revision = null;
+    let saving = false;
+    let watch;
+
+    function controls() {
+      const busy = saving || body.readOnly;
+      const editing = revision?.name === filename();
+      byId('connect').hidden = !!access;
+      byId('disconnect').hidden = byId('open-published').hidden = !access;
+      byId('identity').textContent = access ? 'Connected as SevenTianyu' : 'Only SevenTianyu can publish.';
+      byId('new-post').hidden = !revision;
+      byId('offline').hidden = online;
+      document.querySelector('.account').hidden = publish.hidden = !online;
+      byId('visibility').textContent = draft.checked
+        ? 'Drafts are for local download only. Uncheck this box to publish.'
+        : 'Published posts and their images are public on the site and in GitHub history.';
+      byId('fallback').hidden = draft.checked;
+      for (const el of document.querySelectorAll('main > form button, .tools button, .account button')) {
+        el.disabled = busy;
+      }
+      publish.disabled = busy || draft.checked;
+      publish.textContent = saving ? 'Publishing…' : editing ? 'Publish changes' : 'Publish';
+      form.querySelector('[type=submit]').classList.toggle('primary', draft.checked || !online);
+    }
+
+    function clearResult() {
+      clearTimeout(watch);
+      result.replaceChildren();
+    }
+
+    function showStatus(message, failed = false) {
+      statusLine.classList.toggle('error', failed);
+      statusLine.textContent = message;
+    }
+
+    function loadEditor(name, post, sha) {
+      if (saving || body.readOnly || (unsaved && !confirm('Replace your unsaved changes?'))) return false;
+      const { meta, content, photos } = post;
+      order = meta.order || null;
+      title.value = meta.title || '';
+      body.value = content;
+      slug.value = name.replace(/\.md$/i, '');
+      slug.placeholder = 'note-' + (order || Date.now());
+      category.value = meta.category || 'Essays';
+      draft.checked = meta.published === 'false';
+      images.clear();
+      sequence = 0;
+      for (const [id, data] of photos) registerImage(id, data);
+      updatePreviews();
+      revision = sha ? { name, sha, text: markdown() } : null;
+      unsaved = false;
+      fileStatus.textContent = imageStatus.textContent = '';
+      manual.hidden = true;
+      manual.value = '';
+      showStatus('');
+      clearResult();
+      controls();
+      body.setSelectionRange(body.value.length, body.value.length);
+      return true;
+    }
+
+    byId('new-post').addEventListener('click', () => {
+      if (loadEditor('', { meta: { order: Date.now() }, content: '', photos: [] })) title.focus();
+    });
 
     function registerImage(id, data) {
       const figure = document.createElement('figure');
@@ -199,24 +327,7 @@
         fileStatus.textContent = 'Could not open this file. Use a plain UTF-8 Markdown file or a download from this editor. You can upload custom front matter directly to GitHub.';
         return;
       }
-      if (body.readOnly || (unsaved && !confirm('Replace your unsaved changes with this file?'))) return;
-      const { meta, content, photos } = post;
-      order = meta.order || null;
-      title.value = meta.title || '';
-      body.value = content;
-      slug.value = file.name.replace(/\.md$/i, '');
-      category.value = meta.category || 'Essays';
-      draft.checked = meta.published === 'false';
-      images.clear();
-      sequence = 0;
-      for (const [id, data] of photos) registerImage(id, data);
-      updatePreviews();
-      unsaved = false;
-      fileStatus.textContent = imageStatus.textContent = statusLine.textContent = '';
-      manual.hidden = true;
-      manual.value = '';
-      body.focus();
-      body.setSelectionRange(body.value.length, body.value.length);
+      if (loadEditor(file.name, post)) body.focus();
     });
 
     async function encodeImage(file) {
@@ -257,13 +368,11 @@
     }
 
     async function insertImages(files) {
-      if (body.readOnly || !files.length) return;
+      if (saving || body.readOnly || !files.length) return;
       const start = body.selectionStart;
       const end = body.selectionEnd;
       body.readOnly = true;
-      openButton.disabled = true;
-      const buttons = form.querySelectorAll('button');
-      buttons.forEach(button => button.disabled = true);
+      controls();
       imageStatus.textContent = 'Preparing images…';
       const lines = [];
       const failed = [];
@@ -279,8 +388,7 @@
         }
       }
       body.readOnly = false;
-      openButton.disabled = false;
-      buttons.forEach(button => button.disabled = false);
+      controls();
       imageStatus.textContent = failed.length
         ? 'Could not add ' + failed.join(', ') + '. Try a JPEG, PNG or WebP image.' : '';
       if (!lines.length) return;
@@ -309,15 +417,14 @@
     }
 
     function markdown() {
-      if (body.readOnly) return;
+      if (saving || body.readOnly) return;
       const name = slug.value.trim();
       title.setCustomValidity(title.value.trim() ? '' : 'Enter a title.');
       body.setCustomValidity(body.value.trim() ? '' : 'Write the body of your post.');
       slug.setCustomValidity('');
-      if (name && (name.length > 80 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name))) {
-        slug.setCustomValidity('Use lowercase letters or numbers with single hyphens between words. Leave off .md.');
-      } else if (reserved.includes(name)) {
-        slug.setCustomValidity('This file name is already in use. Choose another.');
+      if (name && !validName(name)) {
+        slug.setCustomValidity(reserved.includes(name) ? 'Choose a different file name.'
+          : 'Use up to 80 lowercase letters or numbers with single hyphens between words. Leave off .md.');
       }
       if (!form.reportValidity()) return;
       const definitions = usedImages().map(([id, image]) => '[' + id + ']: ' + image.data);
@@ -335,7 +442,9 @@
     form.addEventListener('input', (event) => {
       unsaved = true;
       event.target.setCustomValidity('');
-      statusLine.textContent = '';
+      showStatus('');
+      if (event.target === slug || event.target === draft) clearResult();
+      if (event.target === draft || event.target === slug) controls();
       manual.hidden = true;
     });
     form.addEventListener('submit', (event) => {
@@ -348,14 +457,14 @@
       link.click();
       unsaved = false;
       setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-      statusLine.textContent = 'Check your downloads for ' + link.download;
+      showStatus('Check your downloads for ' + link.download);
     });
     document.getElementById('copy').addEventListener('click', async () => {
       const text = markdown();
       if (!text) return;
       try {
         await navigator.clipboard.writeText(text);
-        statusLine.textContent = 'Markdown copied. Paste it into ' + filename();
+        showStatus('Markdown copied. Paste it into ' + filename());
       } catch {
         statusLine.textContent = 'Your browser blocked clipboard access. Copy the text below.';
         manual.value = text;
@@ -363,6 +472,289 @@
         manual.select();
       }
     });
+
+    // Publishing runs only on this editor's HTTPS page. GitHub checks the
+    // owner's own credential on every request, including the final write.
+    const api = 'https://api.github.com';
+    const repo = '/repos/SevenTianyu/SevenTianyu.github.io';
+    const directory = repo + '/contents/content';
+    const viewer = 'https://github.com/SevenTianyu/SevenTianyu.github.io';
+    const shaPattern = /^[a-f0-9]{40}$/;
+    const token = byId('token');
+    const authorize = byId('authorize');
+    const authStatus = byId('auth-status');
+    const libraryStatus = byId('library-status');
+    const list = byId('post-list');
+    const loadPost = byId('load-post');
+    const maxBytes = 25 * 1024 * 1024;
+    let connecting = false;
+    let pendingPublish = false;
+    let pendingKey = 0;
+
+    function forget() {
+      pendingKey++;
+      access = token.value = '';
+      pendingPublish = false;
+      connecting = authorize.disabled = false;
+      auth.close();
+      library.close();
+      controls();
+    }
+    byId('disconnect').addEventListener('click', () => {
+      forget();
+      showStatus('Disconnected from GitHub.');
+    });
+    window.addEventListener('pagehide', forget);
+    window.addEventListener('beforeunload', event => {
+      if (online && (saving || unsaved)) {
+        event.preventDefault();
+        event.returnValue = true;
+      }
+    });
+
+    class EditorError extends Error {}
+    const describe = error => error instanceof EditorError ? error.message :
+      'Could not reach GitHub. Check your connection and try again.';
+
+    async function request(path, { key = access, raw = false, lookup = false, data } = {}) {
+      if (!online || !key) throw new EditorError('Connect to GitHub first.');
+      const headers = {
+        Authorization: 'Bearer ' + key,
+        Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json'
+      };
+      if (data) headers['Content-Type'] = 'application/json';
+      const response = await fetch(api + path, {
+        method: data ? 'PUT' : 'GET', headers,
+        body: data ? JSON.stringify(data) : undefined,
+        credentials: 'omit', redirect: 'error', cache: 'no-store',
+        referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(data ? 90000 : 30000)
+      });
+      if (lookup && response.status === 404) return null;
+      if (response.status === 401) {
+        if (access && access === key) forget();
+        throw new EditorError('This token is invalid or expired. Connect with a valid fine-grained token.');
+      }
+      if (response.status === 403 || response.status === 404) {
+        throw new EditorError('GitHub denied access. Check the selected repository, Contents read and write permission, and your API rate limit.');
+      }
+      if (response.status === 409 || response.status === 422) {
+        throw new EditorError('GitHub could not save this version. Download your changes before reopening the latest post or choosing another file name.');
+      }
+      if (!response.ok) throw new Error();
+      return raw ? response.text() : response.json();
+    }
+
+    function signIn(thenPublish) {
+      if (!online || access || saving || connecting) return;
+      pendingPublish = thenPublish;
+      authorize.textContent = thenPublish ? 'Connect and publish' : 'Connect';
+      authStatus.textContent = token.value = '';
+      auth.showModal();
+    }
+    byId('connect').addEventListener('click', () => signIn(false));
+    byId('cancel-auth').addEventListener('click', forget);
+    auth.addEventListener('cancel', forget);
+    byId('auth-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!online || !auth.open || access || connecting) return;
+      const key = token.value.trim();
+      token.value = '';
+      if (!/^github_pat_[a-zA-Z0-9_]{20,}$/.test(key)) {
+        authStatus.textContent = 'Use a fine-grained GitHub token beginning with github_pat_.';
+        return;
+      }
+      const attempt = ++pendingKey;
+      connecting = authorize.disabled = true;
+      authStatus.textContent = 'Checking your GitHub account…';
+      try {
+        const user = await request('/user', { key });
+        if (attempt !== pendingKey) return;
+        if (user.id !== 26671966 || user.login !== 'SevenTianyu') {
+          throw new EditorError('Only SevenTianyu can publish to this site.');
+        }
+        const site = await request(repo, { key });
+        if (attempt !== pendingKey) return;
+        if (site.id !== 644436886 || site.owner?.id !== user.id ||
+            site.default_branch !== 'main' || site.permissions?.push !== true) {
+          throw new EditorError('Check write access to SevenTianyu.github.io and its main branch.');
+        }
+        access = key;
+        token.value = '';
+        auth.close();
+        controls();
+        showStatus('');
+        if (pendingPublish) await publishPost();
+      } catch (error) {
+        if (attempt === pendingKey) authStatus.textContent = describe(error);
+      } finally {
+        if (attempt === pendingKey) connecting = authorize.disabled = pendingPublish = false;
+      }
+    });
+
+    // Read the exact Git blob selected in the directory. A later edit on
+    // another device must not silently become the base for this revision.
+    byId('open-published').addEventListener('click', async () => {
+      if (!access || saving) return;
+      const session = pendingKey;
+      library.showModal();
+      list.replaceChildren();
+      loadPost.disabled = true;
+      libraryStatus.textContent = 'Looking up posts…';
+      try {
+        const files = await request(directory + '?ref=main');
+        if (session !== pendingKey || !library.open) return;
+        for (const file of files) {
+          if (file.type !== 'file' || !file.name.endsWith('.md') ||
+              !validName(file.name.slice(0, -3)) || !shaPattern.test(file.sha)) continue;
+          const option = new Option(file.name, file.name);
+          option.dataset.sha = file.sha;
+          list.add(option);
+        }
+        loadPost.disabled = !list.length;
+        libraryStatus.textContent = list.length ? '' : 'No posts to open yet.';
+      } catch (error) {
+        if (library.open) libraryStatus.textContent = describe(error);
+        else showStatus(describe(error), true);
+      }
+    });
+    byId('cancel-library').addEventListener('click', () => library.close());
+    loadPost.addEventListener('click', async () => {
+      const selected = list.selectedOptions[0];
+      if (!access || !selected || loadPost.disabled) return;
+      const name = selected.value;
+      const sha = selected.dataset.sha;
+      loadPost.disabled = list.disabled = true;
+      libraryStatus.textContent = 'Opening post…';
+      try {
+        const text = await request(repo + '/git/blobs/' + sha, { raw: true });
+        if (!library.open || !selected.isConnected) return;
+        let post;
+        try { post = parseFile(text); }
+        catch { throw new EditorError('This file uses custom metadata. Edit it directly on GitHub.'); }
+        const loaded = loadEditor(name, post, sha);
+        library.close();
+        if (loaded) title.focus();
+      } catch (error) {
+        if (library.open) libraryStatus.textContent = describe(error);
+        else showStatus(describe(error), true);
+      } finally {
+        loadPost.disabled = !list.length;
+        list.disabled = false;
+      }
+    });
+
+    // FileReader encodes UTF-8 bytes and large embedded images without
+    // spreading a large byte array onto the JavaScript call stack.
+    function base64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(',')[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function link(text, href) {
+      const a = document.createElement('a');
+      a.href = href;
+      a.textContent = text;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      return a;
+    }
+
+    function followBuild(commit, name) {
+      clearResult();
+      const progress = document.createElement('span');
+      progress.textContent = 'Saved to GitHub. Waiting for Pages to publish. ';
+      const href = 'https://seventianyu.github.io/content/' + name.slice(0, -3) + '.html';
+      result.append(progress, link('Check deployment', viewer + '/actions'), ' · ',
+        link('View commit', viewer + '/commit/' + commit));
+      let checks = 0;
+      async function check() {
+        if (!progress.isConnected) return;
+        try {
+          // Run status is public. This request needs no token or Actions scope.
+          const response = await fetch(api + repo + '/actions/runs?head_sha=' + commit + '&per_page=5', {
+            credentials: 'omit', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(10000)
+          });
+          if (!response.ok) return;
+          const { workflow_runs } = await response.json();
+          const run = workflow_runs.find(item => item.head_sha === commit &&
+            item.path === 'dynamic/pages/pages-build-deployment');
+          if (!progress.isConnected) return;
+          if (run?.status === 'completed') {
+            if (run.conclusion === 'success') {
+              progress.replaceChildren('Published. ', link('View post', href), ' · ');
+            } else {
+              progress.textContent = 'The file is saved, but Pages did not finish publishing. ';
+            }
+            return;
+          }
+        } catch { /* The deployment link remains available. */ }
+        if (progress.isConnected && ++checks < 10) watch = setTimeout(check, 12000);
+      }
+      watch = setTimeout(check, 12000);
+    }
+
+    async function publishPost() {
+      if (!online || saving || body.readOnly || draft.checked) return;
+      const text = markdown();
+      if (!text) return;
+      const name = filename();
+      if (!name.endsWith('.md') || !validName(name.slice(0, -3))) return;
+      if (/github_pat_[a-zA-Z0-9_]{20,}/.test(text) || (access && text.includes(access))) {
+        showStatus('This post appears to contain a GitHub token. Remove it before publishing.', true);
+        return;
+      }
+      const file = new Blob([text], { type: 'text/markdown;charset=utf-8' });
+      if (file.size > maxBytes) {
+        showStatus('This post exceeds 25 MiB. Use smaller images or link to separate image files.', true);
+        return;
+      }
+      if (!access) return signIn(true);
+      const expected = revision?.name === name ? revision.sha : undefined;
+      if (expected && revision.text === text) {
+        showStatus('This version is already saved on GitHub.');
+        return;
+      }
+      saving = form.inert = true;
+      controls();
+      showStatus('Checking the file on GitHub…');
+      const path = directory + '/' + name;
+      let submitting = false;
+      try {
+        const current = await request(path + '?ref=main', { lookup: true });
+        if (current && !expected) {
+          throw new EditorError('This file name is taken. Choose a different name or use Open published to edit the original.');
+        }
+        if (expected && (current?.type !== 'file' || current.sha !== expected)) {
+          throw new EditorError('This post changed on GitHub. Download your work, then use Open published to compare the latest version.');
+        }
+        const content = await base64(file);
+        if (!access || draft.checked) return;
+        showStatus('Sending the post and images to GitHub…');
+        submitting = true;
+        const saved = await request(path, { data: {
+          branch: 'main', message: (expected ? 'Update ' : 'Publish ') + name,
+          sha: expected, content
+        } });
+        if (!shaPattern.test(saved.content?.sha) || !shaPattern.test(saved.commit?.sha)) throw new Error();
+        revision = { name, sha: saved.content.sha, text };
+        slug.value = name.slice(0, -3);
+        unsaved = false;
+        showStatus('');
+        followBuild(saved.commit.sha, name);
+      } catch (error) {
+        const uncertain = submitting && !(error instanceof EditorError);
+        showStatus(uncertain ? 'Could not confirm the upload. Check the repository before retrying. Your text is still here.' : describe(error), true);
+      } finally {
+        saving = form.inert = false;
+        controls();
+      }
+    }
+    publish.addEventListener('click', publishPost);
+    controls();
   </script>
 </body>
 </html>

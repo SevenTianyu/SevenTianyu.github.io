@@ -4,13 +4,23 @@
 
 ## Publish from the browser
 
-1. Open **Write a post**, enter a title, choose Essays, Books or Tech, and write. Paste screenshots directly in the body or choose **Add images**. Edit the words in the first pair of brackets to describe each image.
-2. Click **Download .md**. The file includes the images. The editor runs entirely in your browser and doesn’t save a copy when you close the tab.
-3. Open **Upload Markdown** and drop the file into `content/`. Choose **Commit changes** on `main`. GitHub Pages builds and publishes automatically. The homepage shows the latest four posts. Writing lists them all.
+1. Open [the online editor](https://seventianyu.github.io/write.html). Choose **Connect GitHub** and follow the instructions below. Only SevenTianyu can publish.
+2. Enter a title, choose Essays, Books or Tech, and write. Paste screenshots directly in the body or choose **Add images**. Edit the words in the first pair of brackets to describe each image.
+3. Click **Publish**. The editor saves the Markdown and embedded images together in `content/` on `main`. A successful commit starts a GitHub Pages build. Look for **View post** when Pages finishes, or check [deployment progress](https://github.com/SevenTianyu/SevenTianyu.github.io/actions). The homepage shows the latest four posts. Writing lists them all.
 
-To revise a post, choose **Open .md** in the editor. It accepts plain Markdown and its own downloads, including embedded images. Edit, download and upload again with the **same filename** to preserve shared links. Check that your browser did not append a number to the name. For small text changes you can also open the file under [content](content/) on GitHub and click the pencil.
+Use **New post** to continue writing in the same tab. To revise an article, choose **Open published**, select its file, edit and click **Publish changes**. Keep the same filename to preserve links. A different name creates a separate article. If the file has changed elsewhere, download your edits before reopening the latest version. The editor rejects conflicting writes.
 
-Keep private drafts off GitHub. Even a file marked `published: false` is visible in the public repository and its history. To publish a local draft, open it in the editor, uncheck **Save as draft**, and download it again.
+### Owner setup
+
+Use the [fine-grained token form on GitHub](https://github.com/settings/personal-access-tokens/new?name=treeyeert%20publishing&target_name=SevenTianyu&contents=write&expires_in=90) while signed in as SevenTianyu. Choose a short expiration, **Only select repositories** and **SevenTianyu.github.io**. For repository permissions choose **Contents → Read and write**. Leave other permissions at their defaults. This permission can change files throughout the selected repository. Keep the token in a password manager and [revoke it on GitHub](https://github.com/settings/personal-access-tokens) if it is exposed or no longer needed.
+
+Enter the token only on `https://seventianyu.github.io/write.html` under **Connect GitHub**. The editor checks the numeric GitHub account and repository IDs. GitHub enforces repository access on every write. Keep repository write access limited to the owner. The editor sends the credential directly to GitHub's API and keeps it in memory until you disconnect, reload or leave the page. Reconnect with the same token in a new session until it expires. Never put credentials in articles, source files, URLs or messages.
+
+### Local drafts and manual upload
+
+Use **Download .md** to save before leaving. **Save as draft** disables publishing. To finish later, choose **Open .md** and uncheck **Save as draft** when ready. Keep private drafts on your device. Even a file marked `published: false` is visible in the public repository and its history if uploaded manually.
+
+You can also use [Upload Markdown](https://github.com/SevenTianyu/SevenTianyu.github.io/upload/main/content) to drop a file into `content/` and choose **Commit changes** on `main`. The editor treats a local file as a new post. Use **Open published** when updating an existing file.
 
 ## Bring your own Markdown
 
@@ -48,3 +58,5 @@ The editor embeds image data at the end of the file. Leave the reference definit
 An exported project includes `dist/index.html`. Unzip the whole folder and open that file. To rebuild from source, install Node.js 22+ and either the `github-pages` gem or Docker. Run `npm run build` to generate `dist/` and `npm test` to verify a temporary set of posts. You can also create a draft with `npm run new -- an-afternoon "An afternoon" Essays`. Change `published: false` to `published: true` to publish it.
 
 GitHub Pages uses the built-in Jekyll build from the root of `main`. No custom workflow or local build is needed to publish. Settings live in `_config.yml`, page templates in `_layouts/` and `_includes/`, styles in `assets/style.css`. Run `npm run mountain` after editing the contour coordinates.
+
+The offline editor supports writing, downloading and opening files. Publishing is available only in the top-level online editor. After editing the inline JavaScript, run `npm run writer:csp` to update its Content Security Policy hash. To run the optional browser tests, install Playwright locally with `npm install --no-save playwright`, run `npx playwright install chromium`, then `npm run test:publish`. The tests use synthetic credentials and simulated GitHub responses in an offline browser. Set `CHROMIUM_PATH` to use an existing Chromium executable.
