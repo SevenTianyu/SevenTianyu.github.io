@@ -17,7 +17,7 @@ After `npm run build`, run `node scripts/check-post.mjs Original.md` to verify a
 3. Check **Publication date**. New posts default to today in Beijing (UTC+8). For an older piece, choose the day it first appeared. The date sets the displayed day and reading order. Publishing starts as soon as you click **Publish**, even if you choose a future date.
 4. Click **Publish**. The editor saves the Markdown and embedded images together in `content/` on `main`. A successful commit starts a GitHub Pages build. When Pages finishes, click **View post**.
 
-The homepage shows the four newest posts by publication date. In [Writing](https://seventianyu.github.io/writing.html), choose **Newest first** or **Oldest first**. You can also filter by category. To correct a date, choose **Open published** in the editor, select the article, click **Edit post**, change **Publication date** and click **Publish changes**. The URL stays the same.
+The homepage shows the four newest posts by publication date. In [Writing](https://seventianyu.github.io/writing.html), choose **Newest** or **Oldest** to change the order. You can also filter by category. To correct a date, choose **Open published** in the editor, select the article, click **Edit post**, change **Publication date** and click **Publish changes**. The URL stays the same.
 
 ### Follow a deployment
 

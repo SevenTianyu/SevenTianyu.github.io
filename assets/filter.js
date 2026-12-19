@@ -6,31 +6,35 @@ const sort = document.querySelector('#post-sort');
 
 // Jekyll supplies newest first, including a stable order for same-day posts.
 // Always start from those rows so changing category never loses the sort.
-function showOrder() {
+function showOrder(order) {
   const dated = rows.filter(row => row.querySelector('time'));
   const undated = rows.filter(row => !row.querySelector('time'));
-  if (sort.value === 'oldest') dated.reverse();
+  if (order === 'oldest') dated.reverse();
   document.querySelector('.post-list').append(...dated, ...undated);
 }
 
 function restoreOrder() {
-  const oldest = new URLSearchParams(location.search).get('sort') === 'oldest';
-  sort.value = oldest ? 'oldest' : 'newest';
-  showOrder();
+  const order = new URLSearchParams(location.search).get('sort') === 'oldest' ? 'oldest' : 'newest';
+  sort.querySelector(`input[value="${order}"]`).checked = true;
+  showOrder(order);
 }
 
 if (sort && rows.length) {
-  sort.addEventListener('change', () => {
-    showOrder();
+  // WebKit can drop :focus-visible when the arrow keys move between radios.
+  sort.addEventListener('keydown', () => sort.classList.add('keyboard'));
+  sort.addEventListener('pointerdown', () => sort.classList.remove('keyboard'));
+  sort.addEventListener('change', event => {
+    const order = event.target.value;
+    showOrder(order);
     if (location.protocol === 'file:') return;
     const url = new URL(location.href);
-    if (sort.value === 'oldest') url.searchParams.set('sort', 'oldest');
+    if (order === 'oldest') url.searchParams.set('sort', 'oldest');
     else url.searchParams.delete('sort');
     history.replaceState(history.state, '', url);
   });
   if (location.protocol !== 'file:') window.addEventListener('popstate', restoreOrder);
   restoreOrder();
-  sort.parentElement.hidden = false;
+  sort.hidden = false;
 }
 
 function showCategory() {

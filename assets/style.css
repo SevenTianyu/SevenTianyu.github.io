@@ -151,28 +151,69 @@ time { font-variant-numeric: tabular-nums; }
   padding-inline: .65em;
 }
 .archive, .reading { margin: 47px auto 0; }
-.archive-heading { margin-bottom: 22px; }
-.date-sort { position: relative; color: var(--muted); font-size: 15px; }
-.date-sort select {
-  appearance: none;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  padding: 10px 19px 10px 4px;
-  font: inherit;
-  cursor: pointer;
+.archive-heading { flex-wrap: wrap; gap: 8px 12px; margin-bottom: 22px; }
+.date-sort:not([hidden]) {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding-inline: 3px;
+  font-size: 14px;
+  color: var(--muted);
 }
-.date-sort::after {
+/* Keep a 44px touch target around the slimmer paper track. */
+.date-sort::before {
   content: "";
   position: absolute;
-  top: 43%;
-  right: 3px;
-  width: 6px;
-  height: 6px;
-  border: solid currentColor;
-  border-width: 0 1.5px 1.5px 0;
-  transform: rotate(45deg);
-  pointer-events: none;
+  z-index: -2;
+  inset: 3px 0;
+  background: #f0efe8;
+  border-radius: 2em;
+}
+.sort-marker {
+  position: absolute;
+  z-index: -1;
+  inset: 6px 50% 6px 3px;
+  border-radius: 2em;
+  background: var(--paper);
+  box-shadow: 0 1px 3px #202c3c14, 0 0 0 1px #202c3c08;
+}
+#oldest:checked ~ .sort-marker { transform: translateX(100%); }
+.date-sort input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  clip-path: inset(50%);
+}
+.date-sort label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 6.2em;
+  min-height: 44px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.date-sort label::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  margin: 0 7px 0 -12px;
+  border-radius: 50%;
+  background: var(--underline);
+  transform: scale(0);
+}
+.date-sort input:checked + label { color: var(--ink); font-weight: 500; }
+.date-sort input:checked + label::before { margin-left: 0; transform: scale(1); }
+.date-sort input:focus-visible ~ .sort-marker,
+.date-sort.keyboard:focus-within .sort-marker {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+@media (forced-colors: active) {
+  .date-sort input:checked + label { text-decoration: underline; }
 }
 .filters:not([hidden]) { margin-bottom: 21px; font-size: 16px; }
 .empty { color: var(--muted); margin-top: 30px; }
@@ -272,11 +313,14 @@ article:has(.appendix) + .article-nav { margin-top: 0; }
 
 @media (hover: hover) {
   a:hover, button:hover, .prose a:hover, .appendix summary:hover { color: var(--accent); }
+  .date-sort label:hover { color: var(--accent); }
   .mountain:hover .trail { stroke-width: 2.95; }
   .mountain:hover .halo { stroke-width: 1.9; opacity: 1; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  a, button, summary { transition: color .17s; }
+  a, button, summary, .date-sort label { transition: color .17s; }
+  .sort-marker { transition: transform .26s cubic-bezier(.22, 1, .36, 1); }
+  .date-sort label::before { transition: transform .18s, margin-left .2s ease-out; }
   .trail, .halo { transition: stroke-width .2s, opacity .2s; }
 }
 
@@ -307,7 +351,6 @@ article:has(.appendix) + .article-nav { margin-top: 0; }
   h1 { font-size: 29px; }
   h2 { font-size: 22px; }
   .archive-heading { margin-bottom: 10px; }
-  .date-sort { font-size: 14px; }
   .filters:not([hidden]) { gap: 24px; font-size: 15px; margin-bottom: 16px; }
   .reading h1 { margin-bottom: 25px; font-size: clamp(24px, 7.5vw, 29px); letter-spacing: -.015em; }
   .reading article h1:has(+ .publication-date) { margin-bottom: 8px; }
@@ -321,6 +364,7 @@ article:has(.appendix) + .article-nav { margin-top: 0; }
 @media (max-width: 364.98px) {
   body { width: calc(100% - 36px); }
   .masthead nav { gap: 17px; }
+  .date-sort label { min-width: 5.6em; }
   .intro-copy { line-height: 1.65; text-wrap: pretty; }
   .intro-copy span { display: inline; }
   .caption { bottom: -12px; }

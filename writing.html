@@ -7,12 +7,13 @@ filters: true
 <main class="archive">
   <div class="archive-heading">
     <h1>Writing</h1>
-    <label class="date-sort" hidden>
-      <select id="post-sort" aria-label="Sort by publication date">
-        <option value="newest">Newest first</option>
-        <option value="oldest">Oldest first</option>
-      </select>
-    </label>
+    <div id="post-sort" class="date-sort" role="radiogroup" aria-label="Sort by publication date" hidden>
+      <input type="radio" name="sort" value="newest" id="newest" aria-label="Newest first" checked>
+      <label for="newest">Newest</label>
+      <input type="radio" name="sort" value="oldest" id="oldest" aria-label="Oldest first">
+      <label for="oldest">Oldest</label>
+      <span class="sort-marker" aria-hidden="true"></span>
+    </div>
   </div>
   {% include posts.html %}
 </main>

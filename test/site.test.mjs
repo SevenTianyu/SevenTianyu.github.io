@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 
-test('GitHub Pages renders uploaded Markdown, images, and only published posts', t => {
+test('GitHub Pages renders uploaded Markdown, images, and only published posts', async t => {
   const cwd = mkdtempSync(resolve('.test-site-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   for (const name of ['_config.yml', '_layouts', '_includes', 'index.html', 'about.html', 'writing.html', 'write.html', 'posts.json', 'assets']) {
@@ -77,6 +77,8 @@ test('GitHub Pages renders uploaded Markdown, images, and only published posts',
   assert.ok(version, 'Version the stylesheet so a cached copy cannot outlive the markup');
   assert.ok(read('writing.html').includes(`href="assets/style.css?v=${version}"`));
   assert.ok(read('writing.html').includes(`src="assets/filter.js?v=${version}"`));
+  assert.match(read('writing.html'), /role="radiogroup" aria-label="Sort by publication date" hidden/);
+  assert.doesNotMatch(read('writing.html'), /<select\b/);
   const dates = page => [...read(page).matchAll(/<time datetime="([^"]+)">/g)].map(([, day]) => day);
   const days = archive.map(post => post.day).filter(Boolean);
   assert.deepEqual(dates('writing.html'), days);
@@ -146,6 +148,38 @@ test('GitHub Pages renders uploaded Markdown, images, and only published posts',
   assert.ok(plain.includes(`src="data:image/png;base64,${png}"`));
   assert.equal(readFileSync(join(cwd, 'dist/content/dot.png'), 'base64'), png);
   assert.match(read('content/four.html'), /<details class="appendix">\s*<summary>Experiment appendix<\/summary>\s*<p>Results<\/p>/);
+
+  await t.test('Switch date order by keyboard and touch without losing the category', {
+    skip: !process.env.CHROMIUM_PATH
+  }, async t => {
+    const { chromium } = await import('playwright');
+    const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+    t.after(() => browser.close());
+    const page = await browser.newPage({ offline: true, hasTouch: true, viewport: { width: 320, height: 700 } });
+    await page.route('**/*', route => {
+      const path = new URL(route.request().url()).pathname;
+      return route.fulfill({ path: join(cwd, 'dist', path) });
+    });
+    await page.goto('https://site.test/writing.html#Essays');
+    const visible = page.locator('.post-list li:visible time');
+    const order = () => visible.evaluateAll(nodes => nodes.map(node => node.dateTime));
+    const newest = page.getByRole('radio', { name: 'Newest first' });
+    assert.ok(await newest.isChecked());
+    assert.deepEqual(await order(), days);
+    await newest.press('ArrowRight');
+    assert.ok(await page.getByRole('radio', { name: 'Oldest first' }).isChecked());
+    const outline = () => page.locator('.sort-marker').evaluate(el => getComputedStyle(el).outlineStyle);
+    assert.equal(await outline(), 'solid');
+    assert.deepEqual(await order(), days.toReversed());
+    assert.match(page.url(), /\?sort=oldest#Essays$/);
+    await page.reload();
+    assert.deepEqual(await order(), days.toReversed());
+    assert.equal(await page.locator('.post-list li:visible .post-title').last().textContent(), 'Plain upload');
+    await page.locator('label[for="newest"]').tap();
+    assert.equal(await outline(), 'none');
+    assert.deepEqual(await order(), days);
+    assert.match(page.url(), /writing\.html#Essays$/);
+  });
 });
 
 test('The mountain has 15 closed contours with 19 Bézier segments each', () => {
