@@ -4,7 +4,7 @@
 
 ## Publish from the browser
 
-1. Open [the online editor](https://seventianyu.github.io/write.html). Choose **Connect GitHub** and follow the instructions below. Only SevenTianyu can publish.
+1. Open [the online editor](https://seventianyu.github.io/write.html). Choose **Sign in with GitHub** and follow the instructions below. Only SevenTianyu can publish.
 2. Enter a title, choose Essays, Books or Tech, and write. Paste screenshots directly in the body or choose **Add images**. Edit the words in the first pair of brackets to describe each image.
 3. Click **Publish**. The editor saves the Markdown and embedded images together in `content/` on `main`. A successful commit starts a GitHub Pages build. Look for **View post** when Pages finishes, or check [deployment progress](https://github.com/SevenTianyu/SevenTianyu.github.io/actions). The homepage shows the latest four posts. Writing lists them all.
 
@@ -12,9 +12,13 @@ Use **New post** to continue writing in the same tab. To revise an article, choo
 
 ### Owner setup
 
-Use the [fine-grained token form on GitHub](https://github.com/settings/personal-access-tokens/new?name=treeyeert%20publishing&target_name=SevenTianyu&contents=write&expires_in=90) while signed in as SevenTianyu. Choose a short expiration, **Only select repositories** and **SevenTianyu.github.io**. For repository permissions choose **Contents → Read and write**. Leave other permissions at their defaults. This permission can change files throughout the selected repository. Keep the token in a password manager and [revoke it on GitHub](https://github.com/settings/personal-access-tokens) if it is exposed or no longer needed.
+1. Open [GitHub sign-in](https://treeyeert-writer.vercel.app/api/login) in your usual browser. On first use, choose **Continue to GitHub**. Sign in as SevenTianyu and create the private GitHub App with the suggested name.
+2. Choose **Only select repositories**, select only **SevenTianyu.github.io** and install the app. Review the Contents read and write permission and authorize the app. If you close the window during installation, finish the installation in [GitHub developer settings](https://github.com/settings/apps) and choose **Sign in with GitHub** again.
+3. Look for **Signed in as SevenTianyu**. The editor remembers this browser for up to 30 days. Choose **Sign out** on a shared device. A new device, a cleared cookie or revoked authorization will require a new sign-in. You can [review or revoke GitHub access](https://github.com/settings/installations) at any time.
 
-Enter the token only on `https://seventianyu.github.io/write.html` under **Connect GitHub**. The editor checks the numeric GitHub account and repository IDs. GitHub enforces repository access on every write. Keep repository write access limited to the owner. The editor sends the credential directly to GitHub's API and keeps it in memory until you disconnect, reload or leave the page. Reconnect with the same token in a new session until it expires. Never put credentials in articles, source files, URLs or messages.
+If you start signing in after writing, the editor opens a separate tab. Return to the original tab to finish your post. Signing in never publishes automatically.
+
+The [original editor link](https://seventianyu.github.io/write.html) forwards to the [hosted editor](https://treeyeert-writer.vercel.app/). The [token editor](https://seventianyu.github.io/write.html?token) remains available as an optional fallback. It accepts a fine-grained token for this repository only and keeps it in page memory. Never put credentials in articles, source files, URLs or messages.
 
 ### Local drafts and manual upload
 
@@ -60,3 +64,11 @@ An exported project includes `dist/index.html`. Unzip the whole folder and open 
 GitHub Pages uses the built-in Jekyll build from the root of `main`. No custom workflow or local build is needed to publish. Settings live in `_config.yml`, page templates in `_layouts/` and `_includes/`, styles in `assets/style.css`. Run `npm run mountain` after editing the contour coordinates.
 
 The offline editor supports writing, downloading and opening files. Publishing is available only in the top-level online editor. After editing the inline JavaScript, run `npm run writer:csp` to update its Content Security Policy hash. To run the optional browser tests, install Playwright locally with `npm install --no-save playwright`, run `npx playwright install chromium`, then `npm run test:publish`. The tests use synthetic credentials and simulated GitHub responses in an offline browser. Set `CHROMIUM_PATH` to use an existing Chromium executable.
+
+## Maintaining the sign-in service
+
+GitHub Pages serves the public site. The editor and its API run together on the production origin `https://treeyeert-writer.vercel.app`. GitHub's manifest flow registers a private GitHub App. The server checks the numeric account ID and repository ID, verifies the installation is scoped to just this site, and writes only Markdown files under `content/` on `main`. The login flow uses state and PKCE. Sign-out clears the secure HttpOnly cookie and removes the corresponding server record.
+
+The Vercel project uses a private Blob store for app configuration, encrypted sessions and temporary upload parts. The server discards the app private key and webhook secret. The OAuth client secret stays in private storage. The browser receives an opaque session cookie. GitHub user tokens are encrypted in storage using the per-session browser secret. The session has a fixed 30-day limit even when the GitHub access token refreshes. Large uploads are split into pieces and cleaned up on completion. Incomplete uploads have a one-day storage TTL, with expiry processed daily.
+
+Run `npm ci` and `npm test` inside `writer/` for the mocked server tests. Run `node writer/prepare.mjs` at the repository root to copy the checked editor into `writer/public/index.html` before deploying the `writer/` directory to the existing Vercel project. This directory is excluded from the Pages build. Changes to the editor or API require a separate Vercel deployment. The article publishing workflow needs only GitHub Pages.

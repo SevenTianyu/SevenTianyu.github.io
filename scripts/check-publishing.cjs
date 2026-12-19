@@ -19,7 +19,7 @@ async function check(browser, scenario) {
     offline: true, serviceWorkers: 'block', viewport: { width: 320, height: 720 }
   });
   const page = await context.newPage();
-  const url = scenario === 'offline' ? 'https://example.test/write.html' : site;
+  const url = scenario === 'offline' ? 'https://example.test/write.html' : site + '?token';
   const errors = [];
   const writes = [];
   const api = [];
@@ -121,6 +121,142 @@ async function check(browser, scenario) {
   }
 }
 
+async function checkLogin(browser) {
+  const writer = 'https://treeyeert-writer.vercel.app';
+  const context = await browser.newContext({
+    offline: true, serviceWorkers: 'block', viewport: { width: 320, height: 720 }
+  });
+  context.setDefaultTimeout(6500);
+  const errors = [];
+  const parts = [];
+  const page = await context.newPage();
+  page.on('pageerror', error => errors.push(error));
+  const field = selector => page.locator(selector);
+  const signedIn = () => page.getByRole('button', { name: 'Sign out' }).waitFor();
+  const signedOut = () => page.getByRole('button', { name: 'Sign in with GitHub' }).waitFor();
+  let expired = false;
+  await context.route('**/*', async route => {
+    const req = route.request();
+    const { origin, pathname } = new URL(req.url());
+    try {
+      const headers = await req.allHeaders();
+      assert(!headers.authorization);
+      if ([site, writer + '/', writer + '/write.html'].includes(req.url())) {
+        return route.fulfill({ body: html, contentType: 'text/html; charset=utf-8' });
+      }
+      if (origin === 'https://api.github.com') {
+        assert.equal(req.method(), 'GET');
+        assert(!headers.cookie);
+        const cors = { 'Access-Control-Allow-Origin': '*' };
+        if (pathname === repo + '/contents/content') {
+          return route.fulfill({ headers: cors, json: [{ type: 'file', name: 'notes.md', sha }] });
+        }
+        assert.equal(pathname, repo + '/git/blobs/' + sha);
+        return route.fulfill({ headers: cors, body: '# Published title\n\nOriginal body.' });
+      }
+      assert.equal(origin, writer);
+      const session = 'writer=mock; HttpOnly; Secure; SameSite=Lax; Path=/';
+      if (pathname === '/api/login') {
+        return route.fulfill({ headers: { 'Set-Cookie': session }, body: '<p>Signed in.</p>', contentType: 'text/html' });
+      }
+      if (pathname === '/api/session') {
+        assert.equal(req.method(), 'GET');
+        return route.fulfill({ json: { authenticated: !expired && headers.cookie === 'writer=mock' } });
+      }
+      assert.equal(headers.cookie, 'writer=mock');
+      assert.equal(req.method(), 'POST');
+      assert.equal(headers.origin, writer);
+      assert.equal(headers['x-writer'], '1');
+      assert.equal(headers['content-type'], 'application/json');
+      const data = req.postDataJSON();
+      if (pathname === '/api/logout') {
+        assert.deepEqual(data, {});
+        return route.fulfill({ headers: { 'Set-Cookie': session + '; Max-Age=0' }, json: { authenticated: false } });
+      }
+      assert.equal(pathname, '/api/posts');
+      if (expired) return route.fulfill({ status: 401, json: { error: 'Expired' } });
+      assert.equal(data.name, 'notes.md');
+      assert.match(data.upload, /^[0-9a-f]{32}$/);
+      assert.equal(data.sha, parts.length ? sha : undefined);
+      parts.push(data);
+      return route.fulfill({ json: data.index + 1 === data.total
+        ? { content: { sha }, commit: { sha: commit } } : { pending: true } });
+    } catch (error) {
+      errors.push(error);
+      await route.abort();
+    }
+  });
+  try {
+    await page.goto(site);
+    await page.waitForURL(writer + '/');
+    await signedOut();
+    assert.equal(await field('#token').count(), 0);
+    assert.equal(await field('#token-option a').getAttribute('href'), site + '?token');
+    await field('#title').fill('Notes 月');
+    await field('#slug').fill('notes');
+    await field('#body').fill('An unpublished café.');
+    await field('#draft').check();
+    assert(await field('#publish').isDisabled());
+    await field('#draft').uncheck();
+    const popup = context.waitForEvent('page');
+    await field('#publish').click();
+    const login = await popup;
+    await login.waitForURL(writer + '/api/login?popup=1');
+    assert(await login.evaluate(() => window.opener === null));
+    await login.close();
+    await page.evaluate(() => dispatchEvent(new Event('focus')));
+    await signedIn();
+    assert.equal(parts.length, 0);
+    assert.equal(await field('#body').inputValue(), 'An unpublished café.');
+    await field('#publish').click();
+    await field('#result a').first().waitFor();
+    assert.equal(parts.length, 1);
+    assert.equal(parts[0].index, 0);
+    assert.equal(parts[0].total, 1);
+    assert.match(Buffer.from(parts[0].content, 'base64').toString(), /Notes 月[\s\S]+An unpublished café/);
+
+    await page.goto(writer + '/write.html');
+    await signedIn();
+    assert.equal(await page.evaluate(() => document.cookie + localStorage.length + sessionStorage.length), '00');
+    await field('#open-published').click();
+    await field('#load-post').click();
+    await field('#library').waitFor({ state: 'hidden' });
+    assert.equal(await field('#body').inputValue(), 'Original body.');
+    await field('#body').evaluate(el => {
+      // Avoid laying out 2.4 MB of filler in a 320px viewport.
+      el.hidden = true;
+      el.value = 'Line. '.repeat(400000) + 'The end.';
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await field('#publish').click();
+    await field('#result a').first().waitFor();
+    assert.deepEqual(parts.slice(1).map(p => [p.index, p.total]), [[0, 2], [1, 2]]);
+    assert.equal(parts[1].upload, parts[2].upload);
+    assert.notEqual(parts[0].upload, parts[1].upload);
+    assert.equal(parts[1].content.length, 3 * 1024 * 1024);
+    assert.match(Buffer.from(parts[1].content + parts[2].content, 'base64').toString(), /The end\.\n$/);
+
+    await field('#disconnect').click();
+    await signedOut();
+    await page.reload();
+    await signedOut();
+    await field('#connect').click();
+    await page.waitForURL(writer + '/api/login');
+    await page.goto(writer + '/');
+    await signedIn();
+    expired = true;
+    await field('#title').fill('Another post');
+    await field('#body').fill('Keep this.');
+    await field('#publish').click();
+    await signedOut();
+    await field('#status.error').waitFor();
+    assert.equal(await field('#body').inputValue(), 'Keep this.');
+  } finally {
+    await context.close();
+    assert.deepEqual(errors, []);
+  }
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
   try {
@@ -128,5 +264,7 @@ async function check(browser, scenario) {
       await check(browser, scenario);
       console.log('PASS', scenario);
     }
+    await checkLogin(browser);
+    console.log('PASS', 'GitHub sign-in, session, publishing, large edits, logout and expiry');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -1,0 +1,144 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { publish } from '../lib/publish.mjs';
+
+const token = 'mock-session-credential';
+const sha = 'a'.repeat(40);
+const fresh = { content: { sha: 'b'.repeat(40) }, commit: { sha: 'c'.repeat(40) } };
+const current = { type: 'file', sha };
+const missing = [404, { message: 'Not Found' }];
+const saved = [201, { ...fresh, url: 'ignored' }];
+const header = '---\ntitle: "山坡 🌿"\ncategory: Books\norder: 1\npublished: true\n---\n\n';
+const body = '照片\n\n![View][image-1]\n\n[image-1]: data:image/png;base64,QUJD\n';
+const encode = value => Buffer.from(value).toString('base64');
+const input = {
+  name: 'a-hill.md', upload: 'f'.repeat(32), index: 0, total: 1, content: encode(header + body)
+};
+const url = 'https://api.github.com/repos/SevenTianyu/SevenTianyu.github.io/contents/content/a-hill.md';
+
+function setup(...responses) {
+  const calls = [], data = new Map();
+  const store = {
+    async set(key, value) { data.set(key, value); },
+    async get(key) { return data.get(key) ?? null; },
+    async remove(key) { data.delete(key); }
+  };
+  async function fetcher(url, options) {
+    calls.push({ url, ...options });
+    const response = responses.shift();
+    if (!response) throw new Error(token);
+    return Response.json(response[1], { status: response[0] });
+  }
+  const send = (fields = {}, options = {}) => publish({ ...input, ...fields }, {
+    token, store, sessionId: 'one', fetcher, ...options
+  });
+  return { send, calls, data };
+}
+
+const rejected = (operation, status) => assert.rejects(operation, error =>
+  error.status === status && !error.message.includes(token));
+
+test('create commits one UTF-8 Markdown post to the fixed branch, with no extra response fields', async () => {
+  const { send, calls } = setup(missing, saved);
+  assert.deepEqual(await send({ branch: 'ignored', path: '/other' }), fresh);
+  assert.deepEqual(calls.map(r => [r.url, r.method]), [[url + '?ref=main', 'GET'], [url, 'PUT']]);
+  for (const request of calls) {
+    assert.equal(request.headers.Authorization, 'Bearer ' + token);
+    assert.equal(request.redirect, 'error');
+  }
+  const payload = JSON.parse(calls[1].body);
+  assert.equal(payload.branch, 'main');
+  assert.equal(Object.hasOwn(payload, 'sha'), false);
+  assert.equal(payload.content, input.content);
+  assert(!calls[1].body.includes(token));
+});
+
+test('update requires the exact file version, including at the final write', async () => {
+  const { send, calls } = setup([200, current], [200, fresh]);
+  await send({ sha, content: encode(header.replace('order: 1\n', '') + body) });
+  assert.equal(JSON.parse(calls[1].body).sha, sha);
+  for (const [lookup, expected] of [
+    [[200, current], undefined], [[200, current], 'd'.repeat(40)], [missing, sha],
+    [[200, null], undefined], [[200, { type: 'dir', sha }], sha]
+  ]) {
+    const mock = setup(lookup);
+    await rejected(mock.send({ sha: expected }), 409);
+    assert.equal(mock.calls.length, 1);
+  }
+  await rejected(setup([200, current], [409, {}]).send({ sha }), 409);
+  await rejected(setup(missing, [422, {}]).send(), 409);
+});
+
+test('reject missing credentials, invalid file names and unsafe chunk envelopes before storage or GitHub', async () => {
+  const { send, calls, data } = setup();
+  for (const options of [{ token: '' }, { sessionId: '../other' }, { sessionId: '' }]) {
+    await rejected(send({}, options), 401);
+  }
+  for (const name of ['../p.md', 'a/../b.md', 'a--b.md', '-a.md', 'A.md', 'a.md?ref=x', 'a.html',
+    'a'.repeat(81) + '.md', 'index.md', 'writing.md', 'about.md', 'readme.md']) {
+    await rejected(send({ name }), 400);
+  }
+  for (const fields of [
+    { sha: 'abc' }, { upload: '../path' }, { index: -1 }, { index: 1 }, { index: '0' },
+    { total: 0 }, { total: 2.5 }, { total: 13 }, { total: 2 }, { content: input.content + '?' },
+    { content: 'Zh==' }, { content: '' }, { content: encode([255]) }
+  ]) await rejected(send(fields), 400);
+  await rejected(send({ total: 12, index: 11, content: encode(Buffer.alloc(256 * 1024 + 1)) }), 413);
+  assert.equal(calls.length + data.size, 0);
+});
+
+test('reject drafts, malformed metadata, empty bodies, unsafe Jekyll attributes and exposed secrets', async () => {
+  const { send, calls } = setup();
+  for (const text of [
+    header, body, header.replace('true', 'false') + body, header.replace('Books', 'Other') + body,
+    header.replace('order: 1', 'permalink: /') + body, header.replace('order: 1', 'layout: other') + body,
+    header.replace('order: 1', 'published: true') + body, header.replace('"山坡 🌿"', 'null') + body,
+    header.replace('"山坡 🌿"', '"   "') + body, header + '\0a', header + token,
+    header + 'gho_' + 'z'.repeat(36), header + 'github_pat_' + 'z'.repeat(82),
+    header + '-----BEGIN PRIVATE KEY-----'
+  ]) await rejected(send({ content: encode(text) }), 400);
+  assert.equal(calls.length, 0);
+});
+
+test('report safe upstream errors without relaying response bodies or raw network errors', async () => {
+  for (const [status, expected] of [[401, 401], [403, 403], [429, 429], [302, 502], [500, 502]]) {
+    await rejected(setup([status, { message: token }]).send(), expected);
+  }
+  await rejected(setup().send(), 502);
+  await rejected(setup(missing, [200, { content: { sha } }]).send(), 502);
+});
+
+// Place the first byte of a multibyte character at the end of part zero.
+const firstBytes = 9 * 1024 * 1024 / 4;
+const encoded = encode(header + 'x'.repeat(firstBytes - Buffer.byteLength(header) - 1) + '山坡');
+const first = { index: 0, total: 2, content: encoded.slice(0, 3 * 1024 * 1024) };
+const final = { index: 1, total: 2, content: encoded.slice(3 * 1024 * 1024) };
+
+test('stage per session, assemble before UTF-8 decoding and clear parts on success', async () => {
+  const { send, calls, data } = setup(missing, saved);
+  assert.deepEqual(await send(first), { pending: true });
+  assert.equal(calls.length, 0);
+  await rejected(send(final, { sessionId: 'other' }), 400);
+  assert.deepEqual([...data.keys()], ['parts/one/' + input.upload + '/0']);
+  assert.deepEqual(await send(final), fresh);
+  assert(JSON.parse(calls[1].body).content === encoded);
+  assert.equal(data.size, 0);
+});
+
+test('clear staged data on a missing, invalid, mismatched or failed final request', async () => {
+  for (const fields of [
+    { content: '?' }, { name: 'different.md' }, { sha }, { index: 2, total: 3 },
+    { content: encode('ghp_' + 'A'.repeat(36)) }
+  ]) {
+    const { send, data, calls } = setup();
+    await send(first);
+    await rejected(send({ ...final, ...fields }), 400);
+    assert.equal(data.size + calls.length, 0);
+  }
+  const { send, data } = setup([200, current]);
+  await send(first);
+  await rejected(send(final), 409);
+  assert.equal(data.size, 0);
+  const store = { set() { throw Object.assign(Error(token), { status: 400 }); } };
+  await rejected(send(first, { store }), 503);
+});

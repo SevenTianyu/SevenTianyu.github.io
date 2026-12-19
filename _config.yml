@@ -8,6 +8,7 @@ markdown: kramdown
 exclude:
   - README.md
   - scripts
+  - writer
   - templates
   - dist
   - test

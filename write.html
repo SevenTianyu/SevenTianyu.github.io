@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'sha256-71OJUhYb328Y9GDyoo1VHRMor/u9W2YPGOprseXPog8='; style-src 'unsafe-inline'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'sha256-sBLf5RTjjvgsFY101qIXmV0q1lDBZ12FMgCf3YSL8c8='; style-src 'unsafe-inline'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow">
   <title>Write a post · treeyeert</title>
@@ -100,7 +100,7 @@
     </div>
     <p>Write in Markdown, paste images, then publish or download before leaving.</p>
     <div class="account" hidden>
-      <span id="identity">Only SevenTianyu can publish.</span>
+      <span id="identity" role="status">Only SevenTianyu can publish.</span>
       <button id="connect" type="button">Connect GitHub</button>
       <button id="disconnect" type="button" hidden>Disconnect</button>
     </div>
@@ -141,6 +141,7 @@
       <textarea id="manual" aria-label="Markdown to copy" readonly hidden></textarea>
       <p id="offline">To publish directly, open the <a href="https://seventianyu.github.io/write.html" target="_blank" rel="noopener noreferrer">online editor</a>.</p>
       <p id="fallback">You can also <a href="https://github.com/SevenTianyu/SevenTianyu.github.io/upload/main/content" target="_blank" rel="noopener noreferrer">upload a Markdown file on GitHub</a>.</p>
+      <p id="token-option" hidden>Having trouble signing in? <a href="https://seventianyu.github.io/write.html?token" target="_blank" rel="noopener noreferrer">Use the token editor</a>.</p>
     </form>
     <dialog id="auth" aria-labelledby="auth-title">
       <h2 id="auth-title">Connect GitHub</h2>
@@ -195,10 +196,20 @@
     const auth = byId('auth');
     const library = byId('library');
     const result = byId('result');
-    const online = location.origin === 'https://seventianyu.github.io' &&
-      location.pathname === '/write.html' && window.top === window.self && !window.opener;
+    const standalone = window.top === window.self && !window.opener;
+    const pages = location.origin === 'https://seventianyu.github.io' && location.pathname === '/write.html';
+    const tokenMode = pages && standalone && new URLSearchParams(location.search).has('token');
+    const writer = standalone && location.origin === 'https://treeyeert-writer.vercel.app' &&
+      ['/', '/write.html'].includes(location.pathname);
+    if (pages && standalone && !tokenMode) location.replace('https://treeyeert-writer.vercel.app/');
+    const online = writer || tokenMode;
     const validName = name => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(name) && name.length <= 80 && !reserved.includes(name);
     let access = '';
+    let authenticated = null;
+    let signingOut = false;
+    let sessionCheck = 0;
+    let accountNote = '';
+    const connected = () => writer ? authenticated : !!access;
     let revision = null;
     let saving = false;
     let watch;
@@ -206,9 +217,12 @@
     function controls() {
       const busy = saving || body.readOnly;
       const editing = revision?.name === filename();
-      byId('connect').hidden = !!access;
-      byId('disconnect').hidden = byId('open-published').hidden = !access;
-      byId('identity').textContent = access ? 'Connected as SevenTianyu' : 'Only SevenTianyu can publish.';
+      const signedIn = connected();
+      byId('connect').hidden = signedIn;
+      byId('disconnect').hidden = byId('open-published').hidden = !signedIn;
+      byId('identity').textContent = accountNote || (signedIn
+        ? (writer ? 'Signed in as SevenTianyu' : 'Connected as SevenTianyu') : 'Only SevenTianyu can publish.');
+      byId('token-option').hidden = !writer || signedIn || draft.checked;
       byId('new-post').hidden = !revision;
       byId('offline').hidden = online;
       document.querySelector('.account').hidden = publish.hidden = !online;
@@ -219,7 +233,9 @@
       for (const el of document.querySelectorAll('main > form button, .tools button, .account button')) {
         el.disabled = busy;
       }
-      publish.disabled = busy || draft.checked;
+      const checking = writer && (signingOut || authenticated === null);
+      if (checking) byId('connect').disabled = byId('disconnect').disabled = byId('open-published').disabled = true;
+      publish.disabled = busy || draft.checked || checking;
       publish.textContent = saving ? 'Publishing…' : editing ? 'Publish changes' : 'Publish';
       form.querySelector('[type=submit]').classList.toggle('primary', draft.checked || !online);
     }
@@ -473,8 +489,8 @@
       }
     });
 
-    // Publishing runs only on this editor's HTTPS page. GitHub checks the
-    // owner's own credential on every request, including the final write.
+    // The hosted editor keeps GitHub credentials on the server. Only the
+    // explicit GitHub Pages fallback accepts a personal access token.
     const api = 'https://api.github.com';
     const repo = '/repos/SevenTianyu/SevenTianyu.github.io';
     const directory = repo + '/contents/content';
@@ -500,11 +516,15 @@
       library.close();
       controls();
     }
-    byId('disconnect').addEventListener('click', () => {
-      forget();
-      showStatus('Disconnected from GitHub.');
-    });
-    window.addEventListener('pagehide', forget);
+    if (tokenMode) {
+      byId('disconnect').addEventListener('click', () => {
+        forget();
+        showStatus('Disconnected from GitHub.');
+      });
+      window.addEventListener('pagehide', forget);
+    } else {
+      auth.remove();
+    }
     window.addEventListener('beforeunload', event => {
       if (online && (saving || unsaved)) {
         event.preventDefault();
@@ -516,12 +536,82 @@
     const describe = error => error instanceof EditorError ? error.message :
       'Could not reach GitHub. Check your connection and try again.';
 
+    function setSession(active, note = '') {
+      authenticated = active;
+      accountNote = note;
+      if (!active) {
+        pendingKey++;
+        library.close();
+      }
+      controls();
+    }
+
+    async function writerApi(endpoint, data) {
+      if (!writer) throw new EditorError('Open the online editor to sign in.');
+      const response = await fetch('/api/' + endpoint, {
+        credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+        signal: AbortSignal.timeout(data ? 120000 : 15000),
+        ...(data && {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Writer': '1' },
+          body: JSON.stringify(data)
+        })
+      });
+      const payload = await response.json().catch(() => null);
+      if (response.status === 401) {
+        if (endpoint !== 'posts') return { authenticated: false };
+        sessionCheck++;
+        setSession(false);
+        throw new EditorError('Your session expired. Sign in again, then publish when ready.');
+      }
+      if (!response.ok && typeof payload?.error === 'string') throw new EditorError(payload.error);
+      if (!response.ok || !payload) throw new Error();
+      return payload;
+    }
+
+    async function refreshSession() {
+      if (!writer || signingOut || saving || document.hidden) return;
+      const check = ++sessionCheck;
+      try {
+        const session = await writerApi('session');
+        if (typeof session.authenticated !== 'boolean') throw new Error();
+        if (check === sessionCheck) setSession(session.authenticated);
+      } catch {
+        if (check === sessionCheck) setSession(false, 'Could not check your session. Try signing in again.');
+      }
+    }
+
+    if (writer) {
+      byId('connect').textContent = 'Sign in with GitHub';
+      byId('disconnect').textContent = 'Sign out';
+      accountNote = 'Checking your session…';
+      window.addEventListener('focus', refreshSession);
+      window.addEventListener('pageshow', refreshSession);
+      document.addEventListener('visibilitychange', refreshSession);
+      byId('disconnect').addEventListener('click', async () => {
+        if (!authenticated || signingOut || saving) return;
+        signingOut = true;
+        sessionCheck++;
+        controls();
+        try {
+          const session = await writerApi('logout', {});
+          if (session.authenticated !== false) throw new Error();
+          setSession(false);
+          showStatus('Signed out. Your text is still here.');
+        } catch {
+          showStatus('Could not confirm sign-out. Check your connection and try again.', true);
+        } finally {
+          signingOut = false;
+          controls();
+        }
+      });
+    }
+
     async function request(path, { key = access, raw = false, lookup = false, data } = {}) {
-      if (!online || !key) throw new EditorError('Connect to GitHub first.');
+      if (writer ? (!authenticated || data || key) : (!tokenMode || !key)) throw new EditorError('Sign in first.');
       const headers = {
-        Authorization: 'Bearer ' + key,
         Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json'
       };
+      if (tokenMode) headers.Authorization = 'Bearer ' + key;
       if (data) headers['Content-Type'] = 'application/json';
       const response = await fetch(api + path, {
         method: data ? 'PUT' : 'GET', headers,
@@ -530,6 +620,9 @@
         referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(data ? 90000 : 30000)
       });
       if (lookup && response.status === 404) return null;
+      if (writer && !response.ok) {
+        throw new EditorError('Could not load public posts from GitHub. Try again later.');
+      }
       if (response.status === 401) {
         if (access && access === key) forget();
         throw new EditorError('This token is invalid or expired. Connect with a valid fine-grained token.');
@@ -545,18 +638,28 @@
     }
 
     function signIn(thenPublish) {
-      if (!online || access || saving || connecting) return;
+      if (!online || connected() || saving || connecting || signingOut) return;
+      if (writer) {
+        if (unsaved || title.value || body.value || slug.value || draft.checked || category.value !== 'Essays' || images.size) {
+          window.open('/api/login?popup=1', '_blank', 'noopener,noreferrer');
+          accountNote = 'Sign in on the new tab, then return here.';
+          controls();
+        } else {
+          location.assign('/api/login');
+        }
+        return;
+      }
       pendingPublish = thenPublish;
       authorize.textContent = thenPublish ? 'Connect and publish' : 'Connect';
       authStatus.textContent = token.value = '';
       auth.showModal();
     }
     byId('connect').addEventListener('click', () => signIn(false));
-    byId('cancel-auth').addEventListener('click', forget);
+    auth.querySelector('#cancel-auth').addEventListener('click', forget);
     auth.addEventListener('cancel', forget);
-    byId('auth-form').addEventListener('submit', async event => {
+    auth.querySelector('#auth-form').addEventListener('submit', async event => {
       event.preventDefault();
-      if (!online || !auth.open || access || connecting) return;
+      if (!tokenMode || !auth.open || access || connecting) return;
       const key = token.value.trim();
       token.value = '';
       if (!/^github_pat_[a-zA-Z0-9_]{20,}$/.test(key)) {
@@ -594,7 +697,7 @@
     // Read the exact Git blob selected in the directory. A later edit on
     // another device must not silently become the base for this revision.
     byId('open-published').addEventListener('click', async () => {
-      if (!access || saving) return;
+      if (!connected() || saving || signingOut) return;
       const session = pendingKey;
       library.showModal();
       list.replaceChildren();
@@ -620,7 +723,7 @@
     byId('cancel-library').addEventListener('click', () => library.close());
     loadPost.addEventListener('click', async () => {
       const selected = list.selectedOptions[0];
-      if (!access || !selected || loadPost.disabled) return;
+      if (!connected() || !selected || loadPost.disabled) return;
       const name = selected.value;
       const sha = selected.dataset.sha;
       loadPost.disabled = list.disabled = true;
@@ -697,8 +800,22 @@
       watch = setTimeout(check, 12000);
     }
 
+    async function uploadPost(name, sha, encoded) {
+      // Stay under the request limit and split only on complete Base64 groups.
+      const partSize = 3 * 1024 * 1024;
+      const total = Math.ceil(encoded.length / partSize);
+      const upload = crypto.randomUUID().replaceAll('-', '');
+      for (let index = 0; index < total; index++) {
+        if (total > 1) showStatus(`Uploading part ${index + 1} of ${total}…`);
+        const content = encoded.slice(index * partSize, (index + 1) * partSize);
+        const response = await writerApi('posts', { name, sha, upload, index, total, content });
+        if (index === total - 1) return response;
+        if (response.pending !== true) throw new Error();
+      }
+    }
+
     async function publishPost() {
-      if (!online || saving || body.readOnly || draft.checked) return;
+      if (!online || saving || signingOut || body.readOnly || draft.checked) return;
       const text = markdown();
       if (!text) return;
       const name = filename();
@@ -712,30 +829,34 @@
         showStatus('This post exceeds 25 MiB. Use smaller images or link to separate image files.', true);
         return;
       }
-      if (!access) return signIn(true);
+      if (!connected()) return signIn(true);
       const expected = revision?.name === name ? revision.sha : undefined;
       if (expected && revision.text === text) {
         showStatus('This version is already saved on GitHub.');
         return;
       }
       saving = form.inert = true;
+      sessionCheck++;
       controls();
-      showStatus('Checking the file on GitHub…');
+      showStatus(writer ? 'Preparing your post…' : 'Checking the file on GitHub…');
       const path = directory + '/' + name;
       let submitting = false;
       try {
-        const current = await request(path + '?ref=main', { lookup: true });
-        if (current && !expected) {
-          throw new EditorError('This file name is taken. Choose a different name or use Open published to edit the original.');
-        }
-        if (expected && (current?.type !== 'file' || current.sha !== expected)) {
-          throw new EditorError('This post changed on GitHub. Download your work, then use Open published to compare the latest version.');
+        // The hosted writer checks for conflicting edits on the server.
+        if (tokenMode) {
+          const current = await request(path + '?ref=main', { lookup: true });
+          if (current && !expected) {
+            throw new EditorError('This file name is taken. Choose a different name or use Open published to edit the original.');
+          }
+          if (expected && (current?.type !== 'file' || current.sha !== expected)) {
+            throw new EditorError('This post changed on GitHub. Download your work, then use Open published to compare the latest version.');
+          }
         }
         const content = await base64(file);
-        if (!access || draft.checked) return;
+        if (!connected() || draft.checked) return;
         showStatus('Sending the post and images to GitHub…');
         submitting = true;
-        const saved = await request(path, { data: {
+        const saved = writer ? await uploadPost(name, expected, content) : await request(path, { data: {
           branch: 'main', message: (expected ? 'Update ' : 'Publish ') + name,
           sha: expected, content
         } });

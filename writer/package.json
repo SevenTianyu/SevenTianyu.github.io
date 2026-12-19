@@ -1,0 +1,9 @@
+{
+  "name": "treeyeert-writer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "24.x" },
+  "scripts": { "test": "node --test test/*.test.mjs" },
+  "dependencies": { "@vercel/blob": "3.0.0", "jose": "6.3.1" }
+}

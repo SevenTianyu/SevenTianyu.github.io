@@ -8,3 +8,4 @@ dist/
 
 _site/
 .jekyll-cache/
+/writer/public/
