@@ -44,9 +44,10 @@ function fixture(registered = true) {
     const path = pathname + search;
     calls.push({ url, method, body: body && JSON.parse(body), token: headers.Authorization });
     if (!responses[path]) throw Error('Unexpected mock request');
+    if (responses[path] instanceof Response) return responses[path].clone();
     return Response.json(responses[path]);
   }
-  async function request(path, method = 'GET', extra = {}) {
+  async function request(path, method = 'GET', extra = {}, body) {
     const headers = {}, jar = [...cookies].map(([key, value]) => key + '=' + value).join('; ');
     const res = {
       setHeader(key, value) { headers[key] = value; },
@@ -54,7 +55,7 @@ function fixture(registered = true) {
       end(body) { this.body = body; }
     };
     await handler(store, fetcher)({
-      url: '/api/' + path, method, headers: { host: new URL(origin).host, cookie: jar, ...extra }
+      url: '/api/' + path, method, body, headers: { host: new URL(origin).host, cookie: jar, ...extra }
     }, res);
     assert.match(headers['Cache-Control'], /no-store/);
     const set = headers['Set-Cookie'] || [];
@@ -64,7 +65,7 @@ function fixture(registered = true) {
       if (entry.includes('Max-Age=0')) cookies.delete(name);
       else cookies.set(name, value);
     }
-    return { status: res.statusCode, location: headers.Location, body: res.body, set };
+    return { status: res.statusCode, location: headers.Location, body: res.body, type: headers['Content-Type'], set };
   }
   function callback(action = 'callback') {
     const state = cookies.get('__Host-flow').split('.')[1];
@@ -236,11 +237,11 @@ test('only the owner may register, and sign-in requires the correct single writa
   }
 });
 
-test('mutations require same origin, host, POST, JSON and the editor header', async () => {
+test('editor POST routes require same origin, host, POST, JSON and the editor header', async () => {
   const f = fixture();
   assert.equal((await f.request('posts', 'POST', post)).status, 401);
   assert.equal((await f.login()).status, 303);
-  for (const path of ['posts', 'logout']) {
+  for (const path of ['posts', 'library', 'logout']) {
     assert.equal((await f.request(path)).status, 405);
     for (const override of [
       { origin: undefined }, { origin: 'https://elsewhere.example' }, { host: 'elsewhere.example' },
@@ -251,4 +252,94 @@ test('mutations require same origin, host, POST, JSON and the editor header', as
   }
   assert.equal(await f.authenticated(), true);
   assert.equal(f.requests.length, 4);
+});
+
+const directory = '/repos/SevenTianyu/SevenTianyu.github.io/contents/content';
+const markdown = '# The slope\n\n山坡 🌱\n\n![Lake](lake.webp)\n';
+const article = { name: 'the-slope.md', sha: 'a'.repeat(40) };
+const file = { ...article, type: 'file', size: Buffer.byteLength(markdown) };
+const metadata = { ...file, encoding: 'base64', content: Buffer.from(markdown).toString('base64') };
+const listing = directory + '?ref=main';
+const detail = directory + '/' + file.name + '?ref=main';
+const library = (f, body = {}) => f.request('library', 'POST', post, body);
+
+test('library requires sign-in for both listing and reading, including after expiration', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const f = fixture();
+  for (const input of [{}, article]) assert.equal((await library(f, input)).status, 401);
+  assert.equal(f.requests.length, 0);
+  assert.equal((await f.login()).status, 303);
+  t.mock.timers.tick(month * 1000);
+  for (const input of [{}, article]) assert.equal((await library(f, input)).status, 401);
+  assert.equal(f.requests.length, 4);
+});
+
+test('library lists valid posts and reads the selected UTF-8 Markdown version via authenticated GETs', async () => {
+  const f = fixture();
+  assert.equal((await f.login()).status, 303);
+  f.requests.length = 0;
+  f.responses[listing] = [
+    { ...file, name: '.gitkeep' }, { ...file, name: 'lake.webp' }, { ...file, name: '../else.md' },
+    { ...file, name: 'folder.md', type: 'dir' }, { ...file, name: 'bad-id.md', sha: 'short' }
+  ];
+  const empty = await library(f);
+  assert.equal(empty.status, 200);
+  assert.deepEqual(JSON.parse(empty.body), { files: [] });
+  f.responses[listing].push({ ...file, download_url: 'unused', path: 'content/' + file.name });
+  const result = await library(f);
+  assert.equal(result.status, 200);
+  assert.match(result.type, /^application\/json/);
+  assert.deepEqual(JSON.parse(result.body), { files: [file] });
+  f.responses[detail] = { ...metadata, content: metadata.content.match(/.{1,60}/g).join('\n') + '\n' };
+  const opened = await library(f, article);
+  assert.equal(opened.status, 200);
+  assert.match(opened.type, /^text\/plain;\s*charset=utf-8$/i);
+  assert.equal(opened.body.toString(), markdown);
+  const reads = f.requests.filter(r => r.url.includes('/repos/'));
+  assert.deepEqual(reads.map(r => r.url), [listing, listing, detail].map(path => 'https://api.github.com' + path));
+  for (const call of f.requests) {
+    assert.equal(call.method, 'GET');
+    assert.equal(call.body, undefined);
+    assert.equal(call.token, 'Bearer ' + credentials.access_token);
+  }
+});
+
+test('library rejects escaped paths and invalid versions before repository access', async () => {
+  const f = fixture();
+  assert.equal((await f.login()).status, 303);
+  for (const name of ['../post.md', '..%2Fpost.md', 'a/b.md', 'post.md?ref=other', 'logo.svg', '']) {
+    assert.equal((await library(f, { ...article, name })).status, 400, name);
+  }
+  for (const fields of [{ name: file.name }, { ...article, sha: 'invalid' }, { sha: article.sha }]) {
+    assert.equal((await library(f, fields)).status, 400);
+  }
+  assert(!f.requests.some(r => r.url.includes('/repos/')));
+});
+
+test('library refuses stale files and clears the session if GitHub revokes the token', async () => {
+  const f = fixture();
+  assert.equal((await f.login()).status, 303);
+  f.requests.length = 0;
+  f.responses[detail] = { ...metadata, sha: 'b'.repeat(40) };
+  const stale = await library(f, article);
+  assert.equal(stale.status, 409);
+  assert(!stale.body.includes(markdown));
+  f.responses[listing] = Response.json({ message: credentials.access_token }, { status: 401 });
+  const expired = await library(f);
+  assert.equal(expired.status, 401);
+  assert(!expired.body.includes(credentials.access_token));
+  assert.equal(await f.authenticated(), false);
+  assert.equal(f.cookies.has(cookie), false);
+  assert(f.requests.every(r => r.method === 'GET'));
+});
+
+test('library rechecks GitHub repository permissions on every list and open', async () => {
+  for (const input of [{}, article]) {
+    const f = fixture();
+    assert.equal((await f.login()).status, 303);
+    f.responses['/user/installations?per_page=100'].installations[0].permissions.contents = 'read';
+    const denied = await library(f, input);
+    assert.equal(denied.status, 403);
+    assert(!f.requests.some(r => r.url.includes('/repos/')));
+  }
 });

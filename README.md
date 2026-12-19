@@ -8,7 +8,9 @@
 2. Enter a title, choose Essays, Books or Tech, and write. Paste screenshots directly in the body or choose **Add images**. Edit the words in the first pair of brackets to describe each image.
 3. Click **Publish**. The editor saves the Markdown and embedded images together in `content/` on `main`. A successful commit starts a GitHub Pages build. Look for **View post** when Pages finishes, or check [deployment progress](https://github.com/SevenTianyu/SevenTianyu.github.io/actions). The homepage shows the latest four posts. Writing lists them all.
 
-Use **New post** to continue writing in the same tab. To revise an article, choose **Open published**, select its file, edit and click **Publish changes**. Keep the same filename to preserve links. A different name creates a separate article. If the file has changed elsewhere, download your edits before reopening the latest version. The editor rejects conflicting writes.
+Use **New post** to start another article in the same tab. To revise an article, choose **Open published**, select its file and click **Edit post**. Make your edits and click **Publish changes**. Keep the same filename to preserve links. A different name creates a separate article.
+
+The hosted editor loads published posts through your signed-in session. If loading fails, choose **Retry** to refresh the list. If the file has changed elsewhere, download your edits before reopening the latest version. The editor rejects conflicting writes.
 
 ### Owner setup
 

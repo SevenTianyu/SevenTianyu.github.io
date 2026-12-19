@@ -129,6 +129,7 @@ async function checkLogin(browser) {
   context.setDefaultTimeout(6500);
   const errors = [];
   const parts = [];
+  let listRequests = 0;
   const page = await context.newPage();
   page.on('pageerror', error => errors.push(error));
   const field = selector => page.locator(selector);
@@ -143,16 +144,6 @@ async function checkLogin(browser) {
       assert(!headers.authorization);
       if ([site, writer + '/', writer + '/write.html'].includes(req.url())) {
         return route.fulfill({ body: html, contentType: 'text/html; charset=utf-8' });
-      }
-      if (origin === 'https://api.github.com') {
-        assert.equal(req.method(), 'GET');
-        assert(!headers.cookie);
-        const cors = { 'Access-Control-Allow-Origin': '*' };
-        if (pathname === repo + '/contents/content') {
-          return route.fulfill({ headers: cors, json: [{ type: 'file', name: 'notes.md', sha }] });
-        }
-        assert.equal(pathname, repo + '/git/blobs/' + sha);
-        return route.fulfill({ headers: cors, body: '# Published title\n\nOriginal body.' });
       }
       assert.equal(origin, writer);
       const session = 'writer=mock; HttpOnly; Secure; SameSite=Lax; Path=/';
@@ -172,6 +163,18 @@ async function checkLogin(browser) {
       if (pathname === '/api/logout') {
         assert.deepEqual(data, {});
         return route.fulfill({ headers: { 'Set-Cookie': session + '; Max-Age=0' }, json: { authenticated: false } });
+      }
+      if (pathname === '/api/library') {
+        if (expired) return route.fulfill({ status: 401, json: { error: 'Expired' } });
+        if (!data.name) {
+          assert.deepEqual(data, {});
+          if (++listRequests === 1) return route.abort('failed');
+          return route.fulfill({ json: { files: [{ type: 'file', name: 'notes.md', sha }] } });
+        }
+        assert.deepEqual(data, { name: 'notes.md', sha });
+        const body = '# Published title\n\nOriginal body.';
+        return route.fulfill({ body, contentType: 'text/plain; charset=utf-8',
+          headers: { 'X-Post-Bytes': String(Buffer.byteLength(body)) } });
       }
       assert.equal(pathname, '/api/posts');
       if (expired) return route.fulfill({ status: 401, json: { error: 'Expired' } });
@@ -219,8 +222,11 @@ async function checkLogin(browser) {
     await signedIn();
     assert.equal(await page.evaluate(() => document.cookie + localStorage.length + sessionStorage.length), '00');
     await field('#open-published').click();
+    await field('#retry-library').click();
     await field('#load-post').click();
     await field('#library').waitFor({ state: 'hidden' });
+    assert.equal(listRequests, 2);
+    assert.equal(await field('#publish').textContent(), 'Publish changes');
     assert.equal(await field('#body').inputValue(), 'Original body.');
     await field('#body').evaluate(el => {
       // Avoid laying out 2.4 MB of filler in a 320px viewport.

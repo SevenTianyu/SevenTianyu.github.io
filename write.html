@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'sha256-sBLf5RTjjvgsFY101qIXmV0q1lDBZ12FMgCf3YSL8c8='; style-src 'unsafe-inline'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'sha256-rcf7jXtFY0AUQY6S5Z44O+vFr6bWb4xjXpLAwVhp1zE='; style-src 'unsafe-inline'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow">
   <title>Write a post · treeyeert</title>
@@ -163,11 +163,12 @@
     </dialog>
     <dialog id="library" aria-labelledby="library-title">
       <h2 id="library-title">Open published post</h2>
-      <label for="post-list">Markdown file on GitHub</label>
+      <label for="post-list">Choose a post to edit</label>
       <select id="post-list"></select>
       <p id="library-status" role="status"></p>
       <div class="actions">
-        <button class="primary" type="button" id="load-post">Open</button>
+        <button class="primary" type="button" id="load-post" disabled>Edit post</button>
+        <button class="primary" type="button" id="retry-library" hidden>Retry</button>
         <button type="button" id="cancel-library">Cancel</button>
       </div>
     </dialog>
@@ -500,8 +501,10 @@
     const authorize = byId('authorize');
     const authStatus = byId('auth-status');
     const libraryStatus = byId('library-status');
+    const retryLibrary = byId('retry-library');
     const list = byId('post-list');
     const loadPost = byId('load-post');
+    let libraryRequest = 0;
     const maxBytes = 25 * 1024 * 1024;
     let connecting = false;
     let pendingPublish = false;
@@ -556,13 +559,22 @@
           body: JSON.stringify(data)
         })
       });
-      const payload = await response.json().catch(() => null);
       if (response.status === 401) {
-        if (endpoint !== 'posts') return { authenticated: false };
+        if (endpoint === 'session' || endpoint === 'logout') return { authenticated: false };
         sessionCheck++;
         setSession(false);
-        throw new EditorError('Your session expired. Sign in again, then publish when ready.');
+        throw new EditorError('Your session expired. Sign in again to continue.');
       }
+      if (response.ok && endpoint === 'library' && data.name) {
+        const bytes = await response.arrayBuffer();
+        const size = response.headers.get('X-Post-Bytes');
+        if (!response.headers.get('Content-Type')?.startsWith('text/plain') ||
+            !bytes.byteLength || (size !== null && bytes.byteLength !== Number(size))) {
+          throw new EditorError('The post did not download completely. Please retry.');
+        }
+        return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+      }
+      const payload = await response.json().catch(() => null);
       if (!response.ok && typeof payload?.error === 'string') throw new EditorError(payload.error);
       if (!response.ok || !payload) throw new Error();
       return payload;
@@ -607,7 +619,7 @@
     }
 
     async function request(path, { key = access, raw = false, lookup = false, data } = {}) {
-      if (writer ? (!authenticated || data || key) : (!tokenMode || !key)) throw new EditorError('Sign in first.');
+      if (!tokenMode || !key) throw new EditorError('Sign in first.');
       const headers = {
         Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json'
       };
@@ -620,9 +632,6 @@
         referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(data ? 90000 : 30000)
       });
       if (lookup && response.status === 404) return null;
-      if (writer && !response.ok) {
-        throw new EditorError('Could not load public posts from GitHub. Try again later.');
-      }
       if (response.status === 401) {
         if (access && access === key) forget();
         throw new EditorError('This token is invalid or expired. Connect with a valid fine-grained token.');
@@ -694,18 +703,36 @@
       }
     });
 
-    // Read the exact Git blob selected in the directory. A later edit on
-    // another device must not silently become the base for this revision.
-    byId('open-published').addEventListener('click', async () => {
+    function libraryError(error, version) {
+      if (version !== libraryRequest) return;
+      const message = error instanceof EditorError ? error.message : writer
+        ? 'Could not reach the editor service. Check your connection and retry.'
+        : describe(error);
+      if (!library.open) {
+        if (!connected()) showStatus(message, true);
+        return;
+      }
+      libraryStatus.classList.add('error');
+      libraryStatus.textContent = message;
+      retryLibrary.hidden = false;
+      loadPost.hidden = true;
+    }
+
+    // An earlier request may finish after the dialog has been closed and reopened.
+    async function refreshLibrary() {
       if (!connected() || saving || signingOut) return;
-      const session = pendingKey;
-      library.showModal();
+      const version = ++libraryRequest;
+      if (!library.open) library.showModal();
+      libraryStatus.classList.remove('error');
+      retryLibrary.hidden = true;
+      loadPost.hidden = false;
       list.replaceChildren();
-      loadPost.disabled = true;
+      list.disabled = loadPost.disabled = true;
       libraryStatus.textContent = 'Looking up posts…';
       try {
-        const files = await request(directory + '?ref=main');
-        if (session !== pendingKey || !library.open) return;
+        const files = writer ? (await writerApi('library', {})).files : await request(directory + '?ref=main');
+        if (version !== libraryRequest || !library.open) return;
+        if (!Array.isArray(files)) throw new EditorError('Could not load the list of posts. Please retry.');
         for (const file of files) {
           if (file.type !== 'file' || !file.name.endsWith('.md') ||
               !validName(file.name.slice(0, -3)) || !shaPattern.test(file.sha)) continue;
@@ -713,24 +740,27 @@
           option.dataset.sha = file.sha;
           list.add(option);
         }
-        loadPost.disabled = !list.length;
-        libraryStatus.textContent = list.length ? '' : 'No posts to open yet.';
+        list.disabled = loadPost.disabled = !list.length;
+        libraryStatus.textContent = list.length ? 'Keep the file name to update the same link.' : 'No posts to open yet.';
       } catch (error) {
-        if (library.open) libraryStatus.textContent = describe(error);
-        else showStatus(describe(error), true);
+        libraryError(error, version);
       }
-    });
+    }
+    byId('open-published').addEventListener('click', refreshLibrary);
+    retryLibrary.addEventListener('click', refreshLibrary);
     byId('cancel-library').addEventListener('click', () => library.close());
     loadPost.addEventListener('click', async () => {
       const selected = list.selectedOptions[0];
       if (!connected() || !selected || loadPost.disabled) return;
+      const version = ++libraryRequest;
       const name = selected.value;
       const sha = selected.dataset.sha;
       loadPost.disabled = list.disabled = true;
       libraryStatus.textContent = 'Opening post…';
       try {
-        const text = await request(repo + '/git/blobs/' + sha, { raw: true });
-        if (!library.open || !selected.isConnected) return;
+        const text = writer ? await writerApi('library', { name, sha })
+          : await request(repo + '/git/blobs/' + sha, { raw: true });
+        if (version !== libraryRequest || !library.open || !selected.isConnected) return;
         let post;
         try { post = parseFile(text); }
         catch { throw new EditorError('This file uses custom metadata. Edit it directly on GitHub.'); }
@@ -738,11 +768,12 @@
         library.close();
         if (loaded) title.focus();
       } catch (error) {
-        if (library.open) libraryStatus.textContent = describe(error);
-        else showStatus(describe(error), true);
+        libraryError(error, version);
       } finally {
-        loadPost.disabled = !list.length;
-        list.disabled = false;
+        if (version === libraryRequest && retryLibrary.hidden) {
+          loadPost.disabled = !list.length;
+          list.disabled = false;
+        }
       }
     });
 

@@ -1,4 +1,6 @@
+import { pipeline } from 'node:stream/promises';
 import { appPath, authorizeURL, github, origin, PublicError, random, registration } from './github.mjs';
+import { library } from './library.mjs';
 import { session, createSession, lifetime, logout } from './session.mjs';
 import { publish } from './publish.mjs';
 
@@ -64,8 +66,8 @@ export function handler(store, fetcher = fetch) {
   return async function writer(req, res) {
     const { pathname, searchParams: params } = new URL(req.url, origin);
     const action = pathname.split('/').pop();
-    const isApi = ['session', 'logout', 'posts'].includes(action);
-    const mutation = ['logout', 'posts'].includes(action);
+    const isPost = ['logout', 'posts', 'library'].includes(action);
+    const isApi = action === 'session' || isPost;
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action https://github.com; style-src 'unsafe-inline'");
@@ -78,8 +80,8 @@ export function handler(store, fetcher = fetch) {
     const redirect = url => { res.setHeader('Location', url); send(303, ''); };
     try {
       if (req.headers.host !== host) return json({ error: 'Use the production editor.' }, 403);
-      if (req.method !== (mutation ? 'POST' : 'GET')) return json({ error: 'Method not allowed.' }, 405);
-      if (mutation && (req.headers.origin !== origin || req.headers['x-writer'] !== '1' ||
+      if (req.method !== (isPost ? 'POST' : 'GET')) return json({ error: 'Method not allowed.' }, 405);
+      if (isPost && (req.headers.origin !== origin || req.headers['x-writer'] !== '1' ||
           req.headers['content-type']?.split(';')[0] !== 'application/json')) {
         return json({ error: 'Open the editor and try again.' }, 403);
       }
@@ -92,19 +94,32 @@ export function handler(store, fetcher = fetch) {
       if (isApi) {
         const current = await session(store, key, gh);
         if (action === 'session') return json({ authenticated: Boolean(current) });
-        if (!current) return json({ error: 'Sign in with GitHub to publish.' }, 401);
-        if (req.body?.index === 0) {
-          const app = JSON.parse(await store.get(appPath));
-          await gh.verify(current.token, app);
-        }
+        if (!current) return json({ error: 'Sign in with GitHub to continue.' }, 401);
         try {
+          if (action === 'library' || req.body?.index === 0) {
+            const app = JSON.parse(await store.get(appPath));
+            await gh.verify(current.token, app);
+          }
+          if (action === 'library') {
+            const result = await library(req.body, { ...current, fetcher });
+            if (result.files) return json(result);
+            res.setHeader('X-Post-Bytes', String(result.size));
+            if (result.stream) {
+              res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+              res.statusCode = 200;
+              await pipeline(result.stream, res);
+              return;
+            }
+            return send(200, result.text, 'text/plain');
+          }
           return json(await publish(req.body, { ...current, store, fetcher }));
         } catch (error) {
+          if (res.headersSent || res.destroyed) return;
           if (error.status === 401) {
             await logout(store, key);
             setCookie(res, sessionCookie, '', 0);
           }
-          if ([400, 401, 403, 409, 413, 429, 502, 503].includes(error.status)) {
+          if (error instanceof PublicError || [400, 401, 403, 409, 413, 429, 502, 503].includes(error.status)) {
             return json({ error: error.message }, error.status);
           }
           throw error;

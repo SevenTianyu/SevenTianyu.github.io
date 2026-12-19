@@ -4,8 +4,10 @@ const directory = 'https://api.github.com/repos/SevenTianyu/SevenTianyu.github.i
 const partSize = 3 * 1024 * 1024; // Base64 characters, always on a four-character boundary.
 const maxBytes = 25 * 1024 * 1024;
 const maxParts = Math.ceil(maxBytes / (partSize * 3 / 4));
-const validSha = value => typeof value === 'string' && /^[a-f0-9]{40}$/.test(value);
+export const validSha = value => typeof value === 'string' && /^[a-f0-9]{40}$/.test(value);
 const reserved = new Set(['index.md', 'about.md', 'writing.md', 'readme.md']);
+export const validPostName = name => typeof name === 'string' && name.length <= 83 &&
+  !reserved.has(name) && /^[a-z0-9]+(?:-[a-z0-9]+)*\.md$/.test(name);
 const conflict = 'The post changed on GitHub. Reopen the latest version before saving your changes.';
 
 class PublishError extends Error {}
@@ -14,8 +16,7 @@ function fail(status, message) {
 }
 
 function validatePart({ name, sha, content, index, total }) {
-  if (typeof name !== 'string' || name.length > 83 || reserved.has(name) ||
-      !/^[a-z0-9]+(?:-[a-z0-9]+)*\.md$/.test(name) || (sha != null && !validSha(sha))) {
+  if (!validPostName(name) || (sha != null && !validSha(sha))) {
     fail(400, 'Invalid post name or version.');
   }
   if (typeof content !== 'string' || !content.length || content.length > partSize ||
