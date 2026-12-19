@@ -110,8 +110,14 @@ export function handler(store, fetcher = fetch) {
           throw error;
         }
       }
-      if (!['login', 'registered', 'installed', 'callback'].includes(action)) return send(404, '');
+      if (!['login', 'registered', 'install', 'installed', 'callback'].includes(action)) return send(404, '');
       const app = JSON.parse(await store.get(appPath));
+      if (action === 'install') {
+        if (!app) return redirect('/api/login');
+        // Reopen the original GitHub App after a cancelled or removed installation.
+        // The saved slug is validated at registration. No user-supplied redirect.
+        return redirect('https://github.com/apps/' + app.slug + '/installations/new');
+      }
       if (action === 'registered') {
         const { code, popup } = takeFlow(req, res, 'register', params);
         if (app) return redirect('/api/login');
@@ -141,7 +147,8 @@ export function handler(store, fetcher = fetch) {
       const status = safe ? error.status : 503;
       if (isApi) return json({ error: message }, status);
       const settings = status === 403 ?
-        '<p><a href="https://github.com/settings/installations">Check your GitHub App installation</a></p>' : '';
+        '<p><a href="/api/install">Install or configure the writer</a>. Choose <strong>Only select repositories</strong> and select just <strong>SevenTianyu.github.io</strong>.</p>' +
+        '<p><a href="https://github.com/settings/installations">Manage installed apps</a> · <a href="/api/login">Sign in again</a></p>' : '';
       return send(status, html('Could not sign in', '<p>' + escape(message) + '</p>' + settings));
     }
   };

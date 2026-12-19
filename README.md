@@ -13,7 +13,7 @@ Use **New post** to continue writing in the same tab. To revise an article, choo
 ### Owner setup
 
 1. Open [GitHub sign-in](https://treeyeert-writer.vercel.app/api/login) in your usual browser. On first use, choose **Continue to GitHub**. Sign in as SevenTianyu and create the private GitHub App with the suggested name.
-2. Choose **Only select repositories**, select only **SevenTianyu.github.io** and install the app. Review the Contents read and write permission and authorize the app. If you close the window during installation, finish the installation in [GitHub developer settings](https://github.com/settings/apps) and choose **Sign in with GitHub** again.
+2. Choose **Only select repositories**, select only **SevenTianyu.github.io** and install the app. Review the Contents read and write permission and authorize the app. If you cancel the installation, [reopen the same app](https://treeyeert-writer.vercel.app/api/install). If already installed, choose **Configure**, save the single repository selection and [sign in again](https://treeyeert-writer.vercel.app/api/login).
 3. Look for **Signed in as SevenTianyu**. The editor remembers this browser for up to 30 days. Choose **Sign out** on a shared device. A new device, a cleared cookie or revoked authorization will require a new sign-in. You can [review or revoke GitHub access](https://github.com/settings/installations) at any time.
 
 If you start signing in after writing, the editor opens a separate tab. Return to the original tab to finish your post. Signing in never publishes automatically.

@@ -91,10 +91,12 @@ export function github(fetcher) {
     if (!install || install.suspended_at || !Number.isSafeInteger(install.id)) {
       throw new PublicError(403, 'Install the private GitHub App on SevenTianyu.github.io first.');
     }
+    if (install.repository_selection !== 'selected' || install.permissions?.contents !== 'write') {
+      throw new PublicError(403, 'This editor requires write access to one selected repository.');
+    }
     const { total_count, repositories } = await request('/user/installations/' + install.id +
       '/repositories?per_page=2', { token });
-    if (install.repository_selection !== 'selected' || install.permissions?.contents !== 'write' ||
-        total_count !== 1 || repositories?.[0]?.id !== 644436886 || repositories[0].owner?.id !== owner) {
+    if (total_count !== 1 || repositories?.[0]?.id !== 644436886 || repositories[0].owner?.id !== owner) {
       throw new PublicError(403, 'Select only SevenTianyu.github.io in the app installation and allow Contents read and write.');
     }
   }

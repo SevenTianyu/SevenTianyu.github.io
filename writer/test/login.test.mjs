@@ -110,6 +110,26 @@ test('setup requests consent before conversion and stores only the private app c
   assert.equal(await f.authenticated(), true);
 });
 
+test('resume cancelled installation without registering a second app or accessing other repositories', async () => {
+  assert.equal((await fixture(false).request('install')).location, '/api/login');
+  const f = fixture();
+  const install = f.responses['/user/installations?per_page=100'].installations[0];
+  install.repository_selection = 'all';
+  const denied = await f.login();
+  assert.equal(denied.status, 403);
+  assert.match(denied.body, /href="\/api\/install"/);
+  assert.equal(f.requests.some(r => r.url.includes('/repositories?')), false);
+  const recovery = await f.request('install');
+  assert.equal(recovery.status, 303);
+  assert.equal(recovery.location, 'https://github.com/apps/' + app.slug + '/installations/new');
+  assert.equal(f.records.size, 1);
+  install.repository_selection = 'selected';
+  const signIn = await f.request('installed');
+  assert.equal(new URL(signIn.location).pathname, '/login/oauth/authorize');
+  assert.equal((await f.callback()).location, '/');
+  assert.equal(await f.authenticated(), true);
+});
+
 test('OAuth validates state, verifier and PKCE, then keeps an opaque cookie until logout', async () => {
   const f = fixture();
   assert.equal(await f.authenticated(), false);
