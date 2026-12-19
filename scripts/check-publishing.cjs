@@ -147,6 +147,7 @@ async function checkLogin(browser) {
   const parts = [];
   let listRequests = 0;
   let deletions = 0;
+  let pendingChecks = 0;
   const page = await context.newPage();
   page.on('pageerror', error => errors.push(error));
   const field = selector => page.locator(selector);
@@ -180,6 +181,19 @@ async function checkLogin(browser) {
       if (pathname === '/api/logout') {
         assert.deepEqual(data, {});
         return route.fulfill({ headers: { 'Set-Cookie': session + '; Max-Age=0' }, json: { authenticated: false } });
+      }
+      if (pathname === '/api/deployments') {
+        const run = { id: 81, number: 14, sha: commit, status: 'completed', conclusion: 'success',
+          startedAt: '2026-05-01T00:00:00Z', updatedAt: '2026-05-01T00:00:43Z', stage: 'complete' };
+        if (!data.sha) {
+          assert.deepEqual(data, {});
+          return route.fulfill({ json: { runs: [{ ...run, id: 80, number: 13, sha: 'c'.repeat(40) }] } });
+        }
+        assert.deepEqual(data, { sha: commit });
+        if (++pendingChecks === 1) {
+          return route.fulfill({ json: { runs: [{ ...run, stage: 'building', status: 'in_progress', conclusion: null }] } });
+        }
+        return route.fulfill({ json: { runs: [run] } });
       }
       if (pathname === '/api/library') {
         if (expired) return route.fulfill({ status: 401, json: { error: 'Expired' } });
@@ -235,6 +249,7 @@ async function checkLogin(browser) {
     await login.close();
     await page.evaluate(() => dispatchEvent(new Event('focus')));
     await signedIn();
+    await field('#deployment-summary').filter({ hasText: '#13' }).waitFor();
     assert.equal(parts.length, 0);
     assert.equal(await field('#body').inputValue(), 'An unpublished café.');
     await field('#publish').click();
@@ -243,9 +258,13 @@ async function checkLogin(browser) {
     assert.equal(parts[0].index, 0);
     assert.equal(parts[0].total, 1);
     assert.match(Buffer.from(parts[0].content, 'base64').toString(), /Notes 月[\s\S]+An unpublished café/);
+    await field('#result').filter({ hasText: 'Building' }).waitFor();
+    assert.equal(await page.getByRole('link', { name: 'View post' }).count(), 0);
 
     await page.goto(writer + '/write.html');
     await signedIn();
+    await field('#deployment-summary').filter({ hasText: '#14' }).waitFor();
+    assert.match(await field('#deployment-summary').textContent(), /Live.*43s/);
     assert.equal(await page.evaluate(() => document.cookie + localStorage.length + sessionStorage.length), '00');
     await field('#open-published').click();
     await field('#retry-library').click();
@@ -279,7 +298,7 @@ async function checkLogin(browser) {
       el.dispatchEvent(new Event('input', { bubbles: true }));
     });
     await field('#publish').click();
-    await field('#result a').first().waitFor();
+    await page.getByRole('link', { name: 'View post' }).waitFor();
     assert.deepEqual(parts.slice(1).map(p => [p.index, p.total]), [[0, 2], [1, 2]]);
     assert.equal(parts[1].upload, parts[2].upload);
     assert.notEqual(parts[0].upload, parts[1].upload);
@@ -297,7 +316,8 @@ async function checkLogin(browser) {
     assert.equal(deletions, 0);
     await field('#delete-post').click();
     await field('#confirm-delete').click();
-    await field('#library-status a').waitFor();
+    await field('#library-status').filter({ hasText: 'Removed from the site' }).waitFor();
+    assert.equal(await page.getByRole('link', { name: 'View post' }).count(), 0);
     assert.equal(deletions, 1);
     assert.equal(await field('#post-list input').count(), 1);
     assert(await field('#delete-post').isDisabled());

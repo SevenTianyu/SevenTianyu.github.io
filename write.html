@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'sha256-eUbBL/aZFJDh5aP371IxB82m970QFdDJQTNJ3IW+ARY='; style-src 'unsafe-inline'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'sha256-nG5HghwcABNjZfi+9pN3+NwHMXN9F2XeOt86jLnFae0='; style-src 'unsafe-inline'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow">
   <title>Write a post · treeyeert</title>
@@ -51,6 +51,38 @@
     .account { color: #576274; margin-top: 4px; }
     .account span { margin-right: auto; }
     .account button { min-height: 40px; }
+    #deployments { margin-top: 8px; border-block: 1px solid #d9dcda; font-size: 14px; color: #576274; font-variant-numeric: tabular-nums; }
+    #deployments summary { cursor: pointer; display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 9px 1px; list-style: none; }
+    #deployments summary::-webkit-details-marker { display: none; }
+    #deployments summary::after {
+      content: ''; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0;
+      margin: -3px 4px 0 1px; transform: rotate(45deg); flex: none;
+    }
+    #deployments[open] summary::after { transform: rotate(225deg); margin-top: 3px; }
+    #deployments summary strong { font-weight: 500; color: #202c3c; margin-right: auto; white-space: nowrap; }
+    #deployment-summary { text-align: right; }
+    .run-state { display: inline-flex; align-items: center; gap: 7px; font-weight: 500; }
+    .run-state::before { content: ''; width: 8px; height: 8px; flex: none; background: currentColor; border-radius: 50%; }
+    .run-state[data-tone="ok"] { color: #276249; }
+    .run-state[data-tone="error"] { color: #a23d23; }
+    .run-state[data-tone="active"] { color: #885405; }
+    .run-state[data-tone="active"]::before {
+      background: none; border: 2px solid currentColor; border-top-color: transparent;
+      width: 9px; height: 9px; animation: spin 1s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(1turn); } }
+    @media (prefers-reduced-motion: reduce) { .run-state[data-tone="active"]::before { animation: none; } }
+    #deployment-list { list-style: none; padding: 0; margin: 0; }
+    #deployment-list li {
+      display: grid; align-items: center; gap: 4px 14px; grid-template-columns: 8em 1fr auto 4em;
+      padding: 10px 0; border-top: 1px solid #e4e5e1;
+    }
+    #deployment-list li > :last-child { text-align: right; }
+    #deployment-list a { text-underline-offset: 3px; }
+    #deployment-note { margin: 4px 0 10px; }
+    #deployment-note:empty { display: none; }
+    .deployment-tools { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #e4e5e1; }
+    .deployment-tools button { text-decoration: underline; text-underline-offset: 3px; }
     #file-status { color: #bd4829; overflow-wrap: anywhere; }
     #file-status:empty { margin: 0; }
     .images p { margin: 0; }
@@ -103,6 +135,11 @@
       .actions { gap: 8px 12px; }
       button { font-size: 14px; }
       .primary { padding: 0 12px; }
+      #deployments summary { gap: 7px; }
+      #deployment-list li { grid-template-columns: 1fr auto; }
+      #deployment-list time { font-size: 13px; }
+      #deployment-list li a { justify-self: end; }
+      #deployment-summary .duration { display: none; }
     }
   </style>
 </head>
@@ -123,6 +160,15 @@
       <button id="connect" type="button">Connect GitHub</button>
       <button id="disconnect" type="button" hidden>Disconnect</button>
     </div>
+    <details id="deployments" hidden>
+      <summary><strong>GitHub Pages</strong><span id="deployment-summary" role="status">Checking…</span></summary>
+      <ol id="deployment-list" aria-label="Recent deployments on main"></ol>
+      <p id="deployment-note" role="status"></p>
+      <div class="deployment-tools">
+        <a href="https://github.com/SevenTianyu/SevenTianyu.github.io/actions" target="_blank" rel="noopener noreferrer">GitHub Actions</a>
+        <button id="refresh-deployments" type="button">Refresh</button>
+      </div>
+    </details>
     <p id="file-status" role="status"></p>
     <form autocomplete="off" novalidate>
       <label for="title">Title</label>
@@ -303,7 +349,6 @@
     let imported = false;
     let saving = false;
     let deleting = false;
-    let watch;
 
     function controls() {
       const busy = saving || deleting || body.readOnly;
@@ -333,7 +378,6 @@
     }
 
     function clearResult() {
-      clearTimeout(watch);
       result.replaceChildren();
     }
 
@@ -684,6 +728,7 @@
       'Could not reach GitHub. Check your connection and try again.';
 
     function setSession(active, note = '') {
+      const changed = active !== authenticated;
       authenticated = active;
       accountNote = note;
       if (!active) {
@@ -692,6 +737,7 @@
         library.close();
       }
       controls();
+      if (writer && changed) setDeploymentSession(active);
     }
 
     async function writerApi(endpoint, data) {
@@ -720,7 +766,9 @@
         return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
       }
       const payload = await response.json().catch(() => null);
-      if (!response.ok && typeof payload?.error === 'string') throw new EditorError(payload.error);
+      if (!response.ok && typeof payload?.error === 'string') {
+        throw Object.assign(new EditorError(payload.error), { status: response.status });
+      }
       if (!response.ok || !payload) throw new Error();
       return payload;
     }
@@ -987,8 +1035,7 @@
           clearResult();
           showStatus('The published post was deleted. Your text is still here as a local draft.');
         }
-        libraryStatus.textContent = 'Post deleted from GitHub. The site will update after the next build. ';
-        libraryStatus.append(link('View commit', viewer + '/commit/' + saved.commit.sha));
+        followBuild(saved.commit.sha, null);
         if (!list.childElementCount) byId('cancel-library').focus();
         else list.querySelector('input').focus();
       } catch (error) {
@@ -1021,7 +1068,199 @@
       return a;
     }
 
+    const deployments = byId('deployments');
+    const summary = byId('deployment-summary');
+    const historyList = byId('deployment-list');
+    const deploymentNote = byId('deployment-note');
+    const refreshButton = byId('refresh-deployments');
+    const trackingKey = 'pages-pending';
+    let recentRuns = [];
+    let tracked = null;
+    let pollTimer, requestVersion = 0, lastLookup = 0;
+
+    function runState(run, current = false) {
+      const state = document.createElement('span');
+      state.className = 'run-state';
+      let tone = 'active';
+      let label = 'Waiting for GitHub';
+      if (run?.status === 'completed') {
+        if (run.conclusion === 'success') {
+          tone = 'ok';
+          label = current ? 'Live' : 'Succeeded';
+        } else {
+          tone = 'error';
+          label = ({ cancelled: 'Cancelled', skipped: 'Skipped', timed_out: 'Timed out',
+            action_required: 'Action required', neutral: 'Not deployed' })[run.conclusion] || 'Failed';
+        }
+      } else if (run) {
+        label = ({ queued: 'Queued', building: 'Building', deploying: 'Deploying' })[run.stage] || 'In progress';
+      }
+      state.dataset.tone = tone;
+      state.textContent = label;
+      return state;
+    }
+
+    function duration(run) {
+      const end = run.status === 'completed' ? Date.parse(run.updatedAt) : Date.now();
+      const seconds = Math.max(0, Math.round((end - Date.parse(run.startedAt)) / 1000));
+      return seconds < 60 ? seconds + 's' : Math.floor(seconds / 60) + 'm ' + seconds % 60 + 's';
+    }
+
+    function runLink(run) {
+      return link('#' + run.number, viewer + '/actions/runs/' + run.id);
+    }
+
+    function showRuns(current) {
+      if (current) {
+        const elapsed = document.createElement('span');
+        elapsed.className = 'duration';
+        elapsed.textContent = ' · ' + duration(current);
+        summary.replaceChildren(runState(current, true), ' · #' + current.number, elapsed);
+      } else if (tracked) summary.replaceChildren(runState(null));
+      else summary.textContent = 'No runs yet';
+      historyList.replaceChildren();
+      for (const run of recentRuns) {
+        const row = document.createElement('li');
+        const date = document.createElement('time');
+        date.dateTime = run.startedAt;
+        date.textContent = new Date(run.startedAt).toLocaleString('en', {
+          month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+        });
+        const elapsed = document.createElement('span');
+        elapsed.textContent = duration(run);
+        const ref = runLink(run);
+        ref.title = 'GitHub Actions · ' + run.sha.slice(0, 7);
+        row.append(runState(run), ref, date, elapsed);
+        historyList.append(row);
+      }
+    }
+
+    function showReceipt(run, warning) {
+      const receipt = tracked?.receipt;
+      if (!receipt?.isConnected) return;
+      const { name, sha } = tracked;
+      const live = run?.status === 'completed' && run.conclusion === 'success';
+      receipt.replaceChildren(name ? 'Saved to GitHub. ' : 'Post deleted from GitHub. ');
+      if (warning) receipt.append(warning);
+      else if (live && !name) receipt.append('Removed from the site.');
+      else receipt.append(runState(run, true));
+      if (live && name) {
+        const path = encodeURIComponent(name.slice(0, -3)) + '.html';
+        receipt.append(' · ', link('View post', 'https://seventianyu.github.io/content/' + path));
+      }
+      receipt.append(' · ', run ? runLink(run) : link('GitHub Actions', viewer + '/actions'),
+        ' · ', link('View commit', viewer + '/commit/' + sha));
+    }
+
+    // Remember only the public commit and its start time during this tab's build.
+    function rememberRun() {
+      try {
+        if (tracked) sessionStorage.setItem(trackingKey, JSON.stringify({ sha: tracked.sha, since: tracked.since }));
+        else sessionStorage.removeItem(trackingKey);
+      } catch { /* Private browsing can disable storage. */ }
+    }
+
+    function setDeploymentSession(active) {
+      clearTimeout(pollTimer);
+      requestVersion++;
+      deployments.hidden = !active;
+      refreshButton.disabled = false;
+      deploymentNote.textContent = '';
+      if (!active) {
+        tracked = null;
+        rememberRun();
+        recentRuns = [];
+        historyList.replaceChildren();
+        deployments.open = false;
+        clearResult();
+        return;
+      }
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(trackingKey));
+        if (shaPattern.test(saved?.sha) && Number.isFinite(saved.since) && Date.now() - saved.since < 900000) {
+          tracked = { sha: saved.sha, since: saved.since };
+        } else rememberRun();
+      } catch { /* Start with the latest run if there is no saved commit. */ }
+      summary.textContent = 'Checking…';
+      checkDeployments();
+    }
+
+    function scheduleCheck(delay) {
+      clearTimeout(pollTimer);
+      if (!authenticated || document.hidden || !delay) return;
+      pollTimer = setTimeout(checkDeployments, delay);
+    }
+
+    async function checkDeployments() {
+      if (!writer || !authenticated || document.hidden || signingOut) return;
+      clearTimeout(pollTimer);
+      const version = ++requestVersion;
+      const sha = tracked?.sha;
+      refreshButton.disabled = true;
+      lastLookup = Date.now();
+      try {
+        const { runs } = await writerApi('deployments', sha ? { sha } : {});
+        if (version !== requestVersion) return;
+        if (!Array.isArray(runs)) throw new Error();
+        // The most recent deployment may belong to a different commit.
+        const current = sha ? runs.find(run => run.sha === sha) : runs[0];
+        if (!sha) recentRuns = runs.slice(0, 4);
+        else if (current) {
+          recentRuns = [current, ...recentRuns.filter(row => row.id !== current.id)].slice(0, 4);
+        }
+        showRuns(current);
+        showReceipt(current);
+        if (sha && current?.status === 'completed') {
+          tracked = null;
+          rememberRun();
+          // A tab reloaded mid-build initially knows only its own run.
+          if (recentRuns.length === 1) lastLookup = 0;
+        }
+        const busy = tracked || recentRuns.some(row => row.status !== 'completed');
+        const paused = tracked && Date.now() - tracked.since > 900000;
+        deploymentNote.textContent = paused ? 'Still waiting for GitHub. Refresh to check again.'
+          : busy ? 'Checking every 10 seconds.' : '';
+        scheduleCheck(paused ? 0 : busy ? 10000 : deployments.open ? 30000 : 0);
+      } catch (error) {
+        if (version !== requestVersion) return;
+        summary.textContent = 'Status unavailable';
+        deploymentNote.textContent = error instanceof EditorError ? error.message : 'Could not reach the editor. Retrying shortly.';
+        showReceipt(null, 'Deployment status unavailable.');
+        scheduleCheck(error.status === 429 ? 60000 : 30000);
+      } finally {
+        if (version === requestVersion) refreshButton.disabled = false;
+      }
+    }
+
+    refreshButton.addEventListener('click', checkDeployments);
+    deployments.addEventListener('toggle', () => {
+      if (refreshButton.disabled || !authenticated) return;
+      if (deployments.open && Date.now() - lastLookup >= 10000) checkDeployments();
+      else if (!tracked && !recentRuns.some(row => row.status !== 'completed')) {
+        scheduleCheck(deployments.open ? 30000 : 0);
+      }
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) clearTimeout(pollTimer);
+      else if (authenticated && !refreshButton.disabled) checkDeployments();
+    });
+
     function followBuild(commit, name) {
+      if (!writer) return followTokenBuild(commit, name);
+      clearResult();
+      const receipt = document.createElement('span');
+      (name ? result : libraryStatus).replaceChildren(receipt);
+      tracked = { sha: commit, name, since: Date.now(), receipt };
+      rememberRun();
+      requestVersion++;
+      refreshButton.disabled = false;
+      showRuns(null);
+      showReceipt(null);
+      checkDeployments();
+    }
+
+    // The optional token editor is hosted on Pages and has no writer session.
+    function followTokenBuild(commit, name) {
       clearResult();
       const progress = document.createElement('span');
       progress.textContent = 'Saved to GitHub. Waiting for Pages to publish. ';
@@ -1050,9 +1289,9 @@
             return;
           }
         } catch { /* The deployment link remains available. */ }
-        if (progress.isConnected && ++checks < 10) watch = setTimeout(check, 12000);
+        if (progress.isConnected && ++checks < 10) setTimeout(check, 12000);
       }
-      watch = setTimeout(check, 12000);
+      setTimeout(check, 12000);
     }
 
     async function uploadPost(name, sha, encoded, intent) {

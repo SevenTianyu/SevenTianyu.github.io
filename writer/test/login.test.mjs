@@ -241,7 +241,7 @@ test('editor POST routes require same origin, host, POST, JSON and the editor he
   const f = fixture();
   assert.equal((await f.request('posts', 'POST', post)).status, 401);
   assert.equal((await f.login()).status, 303);
-  for (const path of ['posts', 'library', 'delete-post', 'logout']) {
+  for (const path of ['posts', 'library', 'delete-post', 'deployments', 'logout']) {
     assert.equal((await f.request(path)).status, 405);
     for (const override of [
       { origin: undefined }, { origin: 'https://elsewhere.example' }, { host: 'elsewhere.example' },
@@ -387,4 +387,30 @@ test('delete-post propagates safe errors and clears a revoked session', async ()
   }
   assert.equal(await f.authenticated(), false);
   assert(!f.requests.some(r => r.method === 'DELETE'));
+});
+
+test('deployments requires a current owner session but sends no credentials to public Actions', async () => {
+  const f = fixture();
+  const poll = (input = {}) => f.request('deployments', 'POST', post, input);
+  assert.equal((await poll()).status, 401);
+  assert.equal(f.requests.length, 0);
+  assert.equal((await f.login()).status, 303);
+  f.requests.length = 0;
+  assert.equal((await poll({ index: 0 })).status, 400);
+  const path = '/repos/SevenTianyu/SevenTianyu.github.io/actions/runs?branch=main&per_page=20';
+  f.responses[path] = { workflow_runs: [] };
+  const result = await poll();
+  assert.equal(result.status, 200);
+  assert.deepEqual(JSON.parse(result.body), { runs: [] });
+  assert.deepEqual(f.requests, [{
+    url: 'https://api.github.com' + path, method: 'GET', token: undefined, body: undefined
+  }]);
+  f.responses[path + '&head_sha=' + article.sha] = new Response(credentials.access_token, { status: 429 });
+  const limited = await poll({ sha: article.sha });
+  assert.equal(limited.status, 429);
+  assert(!limited.body.includes(credentials.access_token));
+  assert.equal(await f.authenticated(), true);
+  await f.request('logout', 'POST', post);
+  assert.equal((await poll()).status, 401);
+  assert.equal(f.requests.length, 2);
 });

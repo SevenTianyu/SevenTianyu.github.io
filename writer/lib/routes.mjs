@@ -2,6 +2,7 @@ import { pipeline } from 'node:stream/promises';
 import { appPath, authorizeURL, github, origin, PublicError, random, registration } from './github.mjs';
 import { library } from './library.mjs';
 import { deletePost } from './delete-post.mjs';
+import { deployments } from './deployments.mjs';
 import { session, createSession, lifetime, logout } from './session.mjs';
 import { publish } from './publish.mjs';
 
@@ -67,7 +68,7 @@ export function handler(store, fetcher = fetch) {
   return async function writer(req, res) {
     const { pathname, searchParams: params } = new URL(req.url, origin);
     const action = pathname.split('/').pop();
-    const isPost = ['logout', 'posts', 'library', 'delete-post'].includes(action);
+    const isPost = ['logout', 'posts', 'library', 'delete-post', 'deployments'].includes(action);
     const isApi = action === 'session' || isPost;
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('Referrer-Policy', 'no-referrer');
@@ -96,6 +97,7 @@ export function handler(store, fetcher = fetch) {
         const current = await session(store, key, gh);
         if (action === 'session') return json({ authenticated: Boolean(current) });
         if (!current) return json({ error: 'Sign in with GitHub to continue.' }, 401);
+        if (action === 'deployments') return json(await deployments(req.body, { fetcher }));
         try {
           if (action === 'library' || action === 'delete-post' || req.body?.index === 0) {
             const app = JSON.parse(await store.get(appPath));

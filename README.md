@@ -6,7 +6,15 @@
 
 1. Open [the online editor](https://seventianyu.github.io/write.html). Choose **Sign in with GitHub** and follow the instructions below. Only SevenTianyu can publish.
 2. Enter a title, choose Essays, Books or Tech, and write. Paste screenshots directly in the body or choose **Add images**. Edit the words in the first pair of brackets to describe each image.
-3. Click **Publish**. The editor saves the Markdown and embedded images together in `content/` on `main`. A successful commit starts a GitHub Pages build. Look for **View post** when Pages finishes, or check [deployment progress](https://github.com/SevenTianyu/SevenTianyu.github.io/actions). The homepage shows the latest four posts. Writing lists them all.
+3. Click **Publish**. The editor saves the Markdown and embedded images together in `content/` on `main`. A successful commit starts a GitHub Pages build. When Pages finishes, click **View post**. The homepage shows the latest four posts. Writing lists them all.
+
+### Follow a deployment
+
+After signing in, expand **GitHub Pages** below your account to see the four latest runs on `main`, their start times and durations. Select a run number for its [GitHub Actions](https://github.com/SevenTianyu/SevenTianyu.github.io/actions) details. **Refresh** checks the status manually.
+
+After a publish, edit or deletion, the editor tracks that specific commit. It checks about every 10 seconds while the page is visible. A saved commit can still be waiting for GitHub, queued, building or deploying. **Live** appears only after GitHub reports success. If a deployment fails or is cancelled, open its run number to see why. A status lookup error does not mean the post needs to be submitted again.
+
+During a deployment, the tab keeps the public commit ID and tracking start time in session storage so a reload can resume the check. This does not save your draft. After 15 minutes of waiting, use **Refresh** to check again.
 
 New posts get their file name from the title. For example, **Hello, GitHub! 你好** becomes `Hello_GitHub_你好.md`. The editor preserves capitalization and combines runs of punctuation and spaces into one underscore. You can override the name or click **Use title** to follow the title again. For very long titles, only the file name is shortened to leave room for the GitHub Pages `.html` extension. The full title stays in the article.
 
