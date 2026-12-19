@@ -132,14 +132,24 @@ button {
 .post-meta {
   display: flex;
   align-items: baseline;
-  gap: 20px;
   flex: none;
   font-size: 14px;
+  font-weight: 400;
   white-space: nowrap;
   color: var(--category);
 }
 time { font-variant-numeric: tabular-nums; }
-.post-meta time { min-width: 6.4em; text-align: right; }
+.post-meta time {
+  display: flex;
+  align-items: baseline;
+  min-width: 8em;
+}
+/* Keep the dot centered even when the day has only one digit. */
+.post-meta time::before {
+  content: "·";
+  margin-inline: auto;
+  padding-inline: .65em;
+}
 .archive, .reading { margin: 47px auto 0; }
 .archive-heading { margin-bottom: 22px; }
 .date-sort { position: relative; color: var(--muted); font-size: 15px; }
@@ -290,9 +300,8 @@ article:has(.appendix) + .article-nav { margin-top: 0; }
   .list-heading a, .article-nav { font-size: 14px; }
   .post-list a { flex-direction: column; gap: 5px; padding: 16px 0; }
   .post-title { font-size: 16.5px; line-height: 1.5; text-wrap: balance; }
-  .post-meta { font-size: 13px; gap: 0; }
+  .post-meta { font-size: 13px; }
   .post-meta time { min-width: 0; }
-  .post-meta time::before { content: "·"; margin: 0 .6em; }
   .colophon { font-size: 18px; margin-block: 39px 30px; }
   .archive, .reading { margin-top: 29px; }
   h1 { font-size: 29px; }

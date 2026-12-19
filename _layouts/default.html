@@ -8,8 +8,9 @@
   <title>{% unless page.section == 'home' %}{% include title.html item=page %} · {% endunless %}{{ site.title }}</title>
   {% if page.layout == 'article' and page.draft != true %}{% include article-social.html %}{% endif %}
   <link rel="icon" href="{{ root }}assets/logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="{{ root }}assets/style.css">
-  {% if page.filters %}<script src="{{ root }}assets/filter.js" defer></script>{% endif %}
+  {%- assign build = site.time | date: '%s' %}
+  <link rel="stylesheet" href="{{ root }}assets/style.css?v={{ build }}">
+  {% if page.filters %}<script src="{{ root }}assets/filter.js?v={{ build }}" defer></script>{% endif %}
 </head>
 <body>
   <header class="masthead">

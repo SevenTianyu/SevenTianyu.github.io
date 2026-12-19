@@ -73,6 +73,10 @@ test('GitHub Pages renders uploaded Markdown, images, and only published posts',
   const links = archive.map(({ name, category }) => [category, 'content/' + name.slice(0, -3) + '.html']);
   assert.deepEqual(listings('index.html'), links.slice(0, 4));
   assert.deepEqual(listings('writing.html'), links);
+  const version = read('index.html').match(/href="assets\/style\.css\?v=(\d+)"/)?.[1];
+  assert.ok(version, 'Version the stylesheet so a cached copy cannot outlive the markup');
+  assert.ok(read('writing.html').includes(`href="assets/style.css?v=${version}"`));
+  assert.ok(read('writing.html').includes(`src="assets/filter.js?v=${version}"`));
   const dates = page => [...read(page).matchAll(/<time datetime="([^"]+)">/g)].map(([, day]) => day);
   const days = archive.map(post => post.day).filter(Boolean);
   assert.deepEqual(dates('writing.html'), days);
@@ -136,7 +140,7 @@ test('GitHub Pages renders uploaded Markdown, images, and only published posts',
     assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [1200, 600]);
     assert.ok(bytes.length < 5 * 1024 * 1024);
   }
-  assert.match(plain, /href="\.\.\/assets\/style\.css"/);
+  assert.ok(plain.includes(`href="../assets/style.css?v=${version}"`));
   assert.match(plain, /href="\.\.\/writing\.html"/);
   assert.match(plain, /<img [^>]*src="dot\.png"/);
   assert.ok(plain.includes(`src="data:image/png;base64,${png}"`));
