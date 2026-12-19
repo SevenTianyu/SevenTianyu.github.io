@@ -1,13 +1,11 @@
 import { isUtf8 } from 'node:buffer';
+import { validPostName } from './post-files.mjs';
 
 const directory = 'https://api.github.com/repos/SevenTianyu/SevenTianyu.github.io/contents/content/';
 const partSize = 3 * 1024 * 1024; // Base64 characters, always on a four-character boundary.
 const maxBytes = 25 * 1024 * 1024;
 const maxParts = Math.ceil(maxBytes / (partSize * 3 / 4));
 export const validSha = value => typeof value === 'string' && /^[a-f0-9]{40}$/.test(value);
-const reserved = new Set(['index.md', 'about.md', 'writing.md', 'readme.md']);
-export const validPostName = name => typeof name === 'string' && name.length <= 83 &&
-  !reserved.has(name) && /^[a-z0-9]+(?:-[a-z0-9]+)*\.md$/.test(name);
 const conflict = 'The post changed on GitHub. Reopen the latest version before saving your changes.';
 
 class PublishError extends Error {}
@@ -81,7 +79,7 @@ async function assemble(input, store, sessionId) {
 }
 
 async function commit({ name, sha }, content, token, fetcher) {
-  const url = directory + name;
+  const url = directory + encodeURIComponent(name);
   async function request(method) {
     const write = method === 'PUT';
     let response;

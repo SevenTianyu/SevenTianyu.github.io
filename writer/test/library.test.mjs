@@ -68,3 +68,60 @@ test('report GitHub rate limits on listings and raw reads separately from access
     }
   }
 });
+
+const file = { ...post, type: 'file', size: 120 };
+const indexURL = 'https://seventianyu.github.io/posts.json';
+
+test('one anonymous index request orders titles without adding or changing GitHub files', async () => {
+  const first = { ...file, name: 'first.md' };
+  const waiting = { ...file, name: 'just-saved.md' };
+  const calls = [];
+  const result = await library({}, { token, async fetcher(url, options) {
+    calls.push({ url, ...options });
+    if (calls.length === 1) return Response.json([first, file, waiting]);
+    return Response.json([
+      { name: 'removed.md', title: 'Gone' },
+      { name: file.name, title: 'The summit', sha: 'ignored', size: 19 },
+      { name: first.name, title: 'A start' },
+      { name: file.name, title: 'Duplicate' }
+    ]);
+  } });
+  assert.deepEqual(result.files, [waiting, { ...file, title: 'The summit' }, { ...first, title: 'A start' }]);
+  assert.deepEqual(calls.map(c => c.url), [repo + '/contents/content?ref=main', indexURL]);
+  const [, index] = calls;
+  assert.equal(index.method, 'GET');
+  assert.equal(index.credentials, 'omit');
+  assert.equal(index.redirect, 'error');
+  assert(index.signal instanceof AbortSignal);
+  assert.equal(new Headers(index.headers).has('authorization'), false);
+  assert.equal(new Headers(index.headers).has('cookie'), false);
+  assert(!JSON.stringify(index).includes(token));
+});
+
+test('an unavailable, timed-out or malformed title index preserves the directory listing', async () => {
+  for (const response of [
+    null, new Response('missing', { status: 404 }), new Response('not JSON'),
+    Response.json({}), Response.json([null, { name: file.name, title: 2 }, { name: file.name, title: '  ' }])
+  ]) {
+    const calls = [];
+    const result = await library({}, { token, async fetcher(url) {
+      calls.push(url);
+      if (calls.length === 1) return Response.json([file]);
+      if (!response) throw new DOMException('Timed out', 'TimeoutError');
+      return response;
+    } });
+    assert.deepEqual(calls, [repo + '/contents/content?ref=main', indexURL]);
+    assert.deepEqual(result, { files: [file] });
+  }
+});
+
+test('detail requests encode a UTF-8 file name as one path segment and skip the title index', async () => {
+  const selection = { ...post, name: 'Notes_山坡.md' };
+  const calls = [];
+  const result = await library(selection, { token, async fetcher(url) {
+    calls.push(url);
+    return Response.json({ ...selection, type: 'file', size: 3, encoding: 'base64', content: 'YWJj' });
+  } });
+  assert.deepEqual(calls, [repo + '/contents/content/Notes_%E5%B1%B1%E5%9D%A1.md?ref=main']);
+  assert.equal(result.text, 'abc');
+});

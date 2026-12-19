@@ -1,22 +1,5 @@
-{% assign posts = site.pages | where: "layout", "article" | where_exp: "item", "item.draft != true" | sort: "name" %}
+{% include post-order.html %}
 {% if posts.size > 0 %}
-  {% comment %}
-    Sort editor timestamps and YYYY-MM-DD filenames together, newest first.
-    Pad the sort keys so plain filenames break ties consistently.
-  {% endcomment %}
-  {%- capture keys -%}
-    {%- for post in posts -%}
-      {%- assign rank = post.order | default: 0 | plus: 0 -%}
-      {%- assign prefix = post.name | slice: 0, 10 -%}
-      {%- assign first_dash = prefix | slice: 4, 1 -%}
-      {%- assign second_dash = prefix | slice: 7, 1 -%}
-      {%- if rank == 0 and first_dash == '-' and second_dash == '-' -%}
-        {%- assign rank = prefix | date: '%s' | times: 1000 -%}
-      {%- endif -%}
-      {{- rank | prepend: '000000000000000' | slice: -15, 15 -}}:{{- forloop.index0 | prepend: '00000000' | slice: -8, 8 -}}|
-    {%- endfor -%}
-  {%- endcapture -%}
-  {% assign sorted = keys | split: '|' | sort | reverse %}
   {% assign count = include.limit | default: posts.size %}
   {% if include.limit %}
     <section aria-labelledby="recent">

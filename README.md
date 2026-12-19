@@ -8,9 +8,11 @@
 2. Enter a title, choose Essays, Books or Tech, and write. Paste screenshots directly in the body or choose **Add images**. Edit the words in the first pair of brackets to describe each image.
 3. Click **Publish**. The editor saves the Markdown and embedded images together in `content/` on `main`. A successful commit starts a GitHub Pages build. Look for **View post** when Pages finishes, or check [deployment progress](https://github.com/SevenTianyu/SevenTianyu.github.io/actions). The homepage shows the latest four posts. Writing lists them all.
 
-Use **New post** to start another article in the same tab. To revise an article, choose **Open published**, select its file and click **Edit post**. Make your edits and click **Publish changes**. Keep the same filename to preserve links. A different name creates a separate article.
+New posts get their file name from the title. For example, **Hello, GitHub! 你好** becomes `Hello_GitHub_你好.md`. The editor preserves capitalization and combines runs of punctuation and spaces into one underscore. You can override the name or click **Use title** to follow the title again. For very long titles, only the file name is shortened to leave room for the GitHub Pages `.html` extension. The full title stays in the article.
 
-The hosted editor loads published posts through your signed-in session. If loading fails, choose **Retry** to refresh the list. If the file has changed elsewhere, download your edits before reopening the latest version. The editor rejects conflicting writes.
+Use **New post** to start another article in the same tab. To revise an article, choose **Open published**, select its title and click **Edit post**. Make your edits and click **Publish changes**. Changing the title keeps the original name and link. Manually changing the file name creates a separate post. If you change it by accident, click **Use original**.
+
+The hosted editor loads posts through your signed-in session. The list uses the public titles from the latest Pages build and falls back to file names while a build is pending or the title index is unavailable. If loading fails, choose **Retry** to refresh the list. If the file has changed elsewhere, download your edits before reopening the latest version. The editor rejects conflicting writes.
 
 ### Owner setup
 
@@ -61,7 +63,7 @@ The editor embeds image data at the end of the file. Leave the reference definit
 
 ## Local preview
 
-An exported project includes `dist/index.html`. Unzip the whole folder and open that file. To rebuild from source, install Node.js 22+ and either the `github-pages` gem or Docker. Run `npm run build` to generate `dist/` and `npm test` to verify a temporary set of posts. You can also create a draft with `npm run new -- an-afternoon "An afternoon" Essays`. Change `published: false` to `published: true` to publish it.
+An exported project includes `dist/index.html`. Unzip the whole folder and open that file. To rebuild from source, install Node.js 22+ and either the `github-pages` gem or Docker. Run `npm run build` to generate `dist/` and `npm test` to verify a temporary set of posts. Create a draft with `npm run new -- "An afternoon"` or specify a custom name and category with `npm run new -- an-afternoon "An afternoon" Essays`. Change `published: false` to `published: true` to publish it.
 
 GitHub Pages uses the built-in Jekyll build from the root of `main`. No custom workflow or local build is needed to publish. Settings live in `_config.yml`, page templates in `_layouts/` and `_includes/`, styles in `assets/style.css`. Run `npm run mountain` after editing the contour coordinates.
 

@@ -285,11 +285,14 @@ test('library lists valid posts and reads the selected UTF-8 Markdown version vi
   const empty = await library(f);
   assert.equal(empty.status, 200);
   assert.deepEqual(JSON.parse(empty.body), { files: [] });
+  const index = 'https://seventianyu.github.io/posts.json';
+  assert(!f.requests.some(r => r.url === index));
+  f.responses['/posts.json'] = [{ name: file.name, title: 'The slope' }];
   f.responses[listing].push({ ...file, download_url: 'unused', path: 'content/' + file.name });
   const result = await library(f);
   assert.equal(result.status, 200);
   assert.match(result.type, /^application\/json/);
-  assert.deepEqual(JSON.parse(result.body), { files: [file] });
+  assert.deepEqual(JSON.parse(result.body), { files: [{ ...file, title: 'The slope' }] });
   f.responses[detail] = { ...metadata, content: metadata.content.match(/.{1,60}/g).join('\n') + '\n' };
   const opened = await library(f, article);
   assert.equal(opened.status, 200);
@@ -297,10 +300,11 @@ test('library lists valid posts and reads the selected UTF-8 Markdown version vi
   assert.equal(opened.body.toString(), markdown);
   const reads = f.requests.filter(r => r.url.includes('/repos/'));
   assert.deepEqual(reads.map(r => r.url), [listing, listing, detail].map(path => 'https://api.github.com' + path));
+  assert.equal(f.requests.filter(r => r.url === index).length, 1);
   for (const call of f.requests) {
     assert.equal(call.method, 'GET');
     assert.equal(call.body, undefined);
-    assert.equal(call.token, 'Bearer ' + credentials.access_token);
+    assert.equal(call.token, call.url === index ? undefined : 'Bearer ' + credentials.access_token);
   }
 });
 

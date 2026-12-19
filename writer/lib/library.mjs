@@ -1,5 +1,6 @@
 import { PublicError } from './github.mjs';
-import { validPostName, validSha } from './publish.mjs';
+import { validSha } from './publish.mjs';
+import { validPostName, withTitles } from './post-files.mjs';
 
 const repo = 'https://api.github.com/repos/SevenTianyu/SevenTianyu.github.io';
 const directory = '/contents/content';
@@ -41,13 +42,15 @@ export async function library(input, { token, fetcher = fetch }) {
     if (listing) {
       const files = await (await read(directory + '?ref=main')).json();
       if (!Array.isArray(files)) throw new PublicError(502, unavailable);
-      return { files: files
-        .filter(file => file.type === 'file' && validPostName(file.name) && validSha(file.sha))
-        .map(({ type, name, sha, size }) => ({ type, name, sha, size })) };
+      const posts = files
+        .filter(file => file?.type === 'file' && validPostName(file.name) && validSha(file.sha))
+        .map(({ type, name, sha, size }) => ({ type, name, sha, size }));
+      return { files: await withTitles(posts, fetcher) };
     }
 
     // Authorize a file path, never an arbitrary blob ID supplied by the browser.
-    const info = await (await read(directory + '/' + name + '?ref=main', 'application/vnd.github.object+json')).json();
+    const path = directory + '/' + encodeURIComponent(name) + '?ref=main';
+    const info = await (await read(path, 'application/vnd.github.object+json')).json();
     if (info.type !== 'file' || info.name !== name || info.sha !== sha || info.submodule_git_url) {
       throw new PublicError(409, changed);
     }

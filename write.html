@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'sha256-rcf7jXtFY0AUQY6S5Z44O+vFr6bWb4xjXpLAwVhp1zE='; style-src 'unsafe-inline'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'sha256-aTD6ifsbyzVqX2ybFKcYOUBtoana2kXmUEHyuWChAM4='; style-src 'unsafe-inline'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow">
   <title>Write a post · treeyeert</title>
@@ -58,7 +58,10 @@
     figure { margin: 10px 0 6px; color: #576274; font-size: 13px; text-align: center; }
     figure img { display: block; width: 84px; height: 64px; object-fit: contain; background: #f1f0e9; }
     #image-status { color: #bd4829; overflow-wrap: anywhere; }
-    .filename { display: flex; align-items: baseline; margin-bottom: 18px; gap: 6px; }
+    .filename { display: flex; align-items: baseline; gap: 6px; }
+    .file-label { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+    #reset-name { font-size: 14px; min-height: 0; text-decoration: underline; text-underline-offset: 4px; }
+    #name-help { margin-bottom: 18px; }
     .actions { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 22px 0 12px; }
     button { border: 0; background: none; color: #254575; min-height: 44px; padding: 0; }
     .primary { background: #254575; color: #fcfbf6; padding: 0 18px; border-radius: 3px; }
@@ -75,7 +78,15 @@
     dialog li + li { margin-top: 8px; }
     dialog .actions { margin-bottom: 0; }
     dialog .error, #status.error { color: #a23d23; }
-    dialog select { margin: 12px 0; }
+    #library { width: min(92vw, 590px); }
+    #library h2, #library-status, #post-list span { text-wrap: balance; }
+    #post-list { display: block; margin: 12px 0; max-height: 48vh; overflow: auto; }
+    #post-list:empty { display: none; }
+    #post-list label { display: flex; gap: 9px; padding: 12px 10px; line-height: 1.4; overflow-wrap: anywhere; }
+    #post-list label + label { border-top: 1px solid #dbdddb; }
+    #post-list label:has(:checked) { background: #eff2f6; color: #254575; }
+    #post-list input { flex: none; margin: 3px 0 0; }
+    #post-list small { display: block; margin: 4px 0 0; font-size: 13px; }
     @media (max-width: 480px) {
       body { padding-inline: 18px; }
       fieldset { column-gap: 16px; }
@@ -124,11 +135,15 @@
         <div id="previews"></div>
         <p id="alt-help" hidden>Describe each image in the first pair of brackets. Delete the whole line to remove the image.</p>
       </div>
-      <label for="slug">File name <small>Optional. Use lowercase letters, numbers and hyphens.</small></label>
+      <div class="file-label">
+        <label for="slug">File name</label>
+        <button type="button" id="reset-name" hidden>Use title</button>
+      </div>
       <div class="filename">
-        <input type="text" id="slug" autocapitalize="none" spellcheck="false" maxlength="80">
+        <input type="text" id="slug" placeholder="From your title" aria-describedby="name-help" autocapitalize="none" spellcheck="false">
         <span>.md</span>
       </div>
+      <p id="name-help">Updates with your title. Spaces and punctuation become underscores.</p>
       <label><input type="checkbox" id="draft">Save as draft</label>
       <p id="visibility">Published posts and their images are public on the site and in GitHub history.</p>
       <div class="actions">
@@ -163,8 +178,7 @@
     </dialog>
     <dialog id="library" aria-labelledby="library-title">
       <h2 id="library-title">Open published post</h2>
-      <label for="post-list">Choose a post to edit</label>
-      <select id="post-list"></select>
+      <fieldset id="post-list" aria-label="Choose a post to edit"></fieldset>
       <p id="library-status" role="status"></p>
       <div class="actions">
         <button class="primary" type="button" id="load-post" disabled>Edit post</button>
@@ -181,8 +195,63 @@
     const manual = document.getElementById('manual');
     let order = Date.now();
     let unsaved = false;
-    const reserved = ['index', 'about', 'writing', 'readme'];
-    slug.placeholder = 'note-' + order;
+    const resetName = byId('reset-name');
+    const nameHelp = byId('name-help');
+    let customName = false;
+
+    // BEGIN post-files.mjs
+    // GitHub Pages writes a .html file on a filesystem with 255-byte path components.
+    const nameBytes = new TextEncoder();
+    const maxStemBytes = 255 - '.html'.length;
+    const reservedName = /^(?:index|readme|about|writing)$/i;
+
+    function validPostName(name) {
+      if (typeof name !== 'string' || !name.endsWith('.md')) return false;
+      const stem = name.slice(0, -3);
+      return /^[\p{L}\p{N}][\p{L}\p{N}\p{M}_-]*$/u.test(stem) &&
+        !reservedName.test(stem) && nameBytes.encode(stem).length <= maxStemBytes;
+    }
+
+    function titleStem(title) {
+      const words = title.normalize('NFC').match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu);
+      if (!words) return title.trim() ? 'Post' : '';
+      const stem = words.join('_');
+      return reservedName.test(stem) ? stem + '_post' : stem;
+    }
+
+    function fitStem(stem) {
+      const bytes = nameBytes.encode(stem);
+      if (bytes.length <= maxStemBytes) return stem;
+      // Drop a partial UTF-8 character and any dangling word separator.
+      return new TextDecoder().decode(bytes.subarray(0, maxStemBytes)).replace(/[_-]*\uFFFD?$/u, '');
+    }
+
+    // The public index supplies display titles and ordering only. GitHub controls
+    // which posts can appear, including new posts still waiting for a Pages build.
+    async function withTitles(files, fetcher) {
+      if (!files.length) return files;
+      try {
+        const response = await fetcher('https://seventianyu.github.io/posts.json', {
+          method: 'GET', credentials: 'omit', cache: 'no-store', redirect: 'error',
+          headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(2200)
+        });
+        if (!response.ok) return files;
+        const index = await response.json();
+        if (!Array.isArray(index)) return files;
+        const pending = new Map(files.map(file => [file.name, file]));
+        const published = [];
+        for (const entry of index) {
+          const file = pending.get(entry?.name);
+          if (!file || typeof entry.title !== 'string' || !entry.title.trim()) continue;
+          published.push({ ...file, title: entry.title.trim() });
+          pending.delete(file.name);
+        }
+        return [...pending.values(), ...published];
+      } catch {
+        return files;
+      }
+    }
+    // END post-files.mjs
 
     const picker = document.getElementById('picker');
     const imageStatus = document.getElementById('image-status');
@@ -204,7 +273,6 @@
       ['/', '/write.html'].includes(location.pathname);
     if (pages && standalone && !tokenMode) location.replace('https://treeyeert-writer.vercel.app/');
     const online = writer || tokenMode;
-    const validName = name => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(name) && name.length <= 80 && !reserved.includes(name);
     let access = '';
     let authenticated = null;
     let signingOut = false;
@@ -257,15 +325,20 @@
       order = meta.order || null;
       title.value = meta.title || '';
       body.value = content;
-      slug.value = name.replace(/\.md$/i, '');
-      slug.placeholder = 'note-' + (order || Date.now());
+      revision = sha ? { name, sha } : null;
+      // A published URL stays fixed. A new draft can follow title edits.
+      const localName = name.replace(/\.md$/i, '');
+      customName = !sha && !!localName && validPostName(localName + '.md') &&
+        !/^note-\d+$/.test(localName) && localName !== fitStem(titleStem(title.value));
+      slug.value = customName ? localName : '';
+      syncName();
       category.value = meta.category || 'Essays';
       draft.checked = meta.published === 'false';
       images.clear();
       sequence = 0;
       for (const [id, data] of photos) registerImage(id, data);
       updatePreviews();
-      revision = sha ? { name, sha, text: markdown() } : null;
+      if (revision) revision.text = markdown();
       unsaved = false;
       fileStatus.textContent = imageStatus.textContent = '';
       manual.hidden = true;
@@ -430,19 +503,48 @@
     body.addEventListener('input', updatePreviews);
 
     function filename() {
-      return (slug.value.trim() || slug.placeholder) + '.md';
+      return slug.value.trim() + '.md';
     }
+
+    function syncName(typing = false) {
+      const original = revision?.name.slice(0, -3);
+      const typed = slug.value.trim().replace(/\.md$/i, '');
+      if (!typed || typed === original) customName = false;
+      let stem = original ?? titleStem(title.value);
+      if (customName) stem = validPostName(typed + '.md') ? typed : titleStem(typed);
+      const fitted = fitStem(stem);
+      if (!typing) slug.value = fitted;
+      resetName.hidden = !customName;
+      resetName.textContent = revision ? 'Use original' : 'Use title';
+      if (revision) {
+        nameHelp.textContent = fitted === original
+          ? 'The file name stays the same so your published link keeps working.'
+          : 'Publishing with a new file name will create a separate post.';
+      } else {
+        nameHelp.textContent = customName
+          ? 'This file name stays the same when you edit the title.'
+          : 'Updates with your title. Spaces and punctuation become underscores.';
+      }
+      if (fitted !== stem) nameHelp.textContent += ' Only the file name was shortened to fit GitHub Pages.';
+    }
+
+    resetName.addEventListener('click', () => {
+      customName = false;
+      syncName();
+      clearResult();
+      controls();
+    });
+    slug.addEventListener('blur', () => {
+      syncName();
+      controls();
+    });
 
     function markdown() {
       if (saving || body.readOnly) return;
-      const name = slug.value.trim();
+      syncName();
       title.setCustomValidity(title.value.trim() ? '' : 'Enter a title.');
       body.setCustomValidity(body.value.trim() ? '' : 'Write the body of your post.');
-      slug.setCustomValidity('');
-      if (name && !validName(name)) {
-        slug.setCustomValidity(reserved.includes(name) ? 'Choose a different file name.'
-          : 'Use up to 80 lowercase letters or numbers with single hyphens between words. Leave off .md.');
-      }
+      slug.setCustomValidity(title.value.trim() && !validPostName(filename()) ? 'Enter a file name.' : '');
       if (!form.reportValidity()) return;
       const definitions = usedImages().map(([id, image]) => '[' + id + ']: ' + image.data);
       const text = definitions.length ? body.value.trimEnd() + '\n\n' + definitions.join('\n') : body.value;
@@ -460,6 +562,11 @@
       unsaved = true;
       event.target.setCustomValidity('');
       showStatus('');
+      if (event.target === title && !customName && !revision) syncName();
+      if (event.target === slug) {
+        customName = true;
+        syncName(true);
+      }
       if (event.target === slug || event.target === draft) clearResult();
       if (event.target === draft || event.target === slug) controls();
       manual.hidden = true;
@@ -504,6 +611,7 @@
     const retryLibrary = byId('retry-library');
     const list = byId('post-list');
     const loadPost = byId('load-post');
+    const recentTitles = new Map();
     let libraryRequest = 0;
     const maxBytes = 25 * 1024 * 1024;
     let connecting = false;
@@ -730,18 +838,30 @@
       list.disabled = loadPost.disabled = true;
       libraryStatus.textContent = 'Looking up posts…';
       try {
-        const files = writer ? (await writerApi('library', {})).files : await request(directory + '?ref=main');
+        const files = writer ? (await writerApi('library', {})).files
+          : await withTitles(await request(directory + '?ref=main'), fetch);
         if (version !== libraryRequest || !library.open) return;
         if (!Array.isArray(files)) throw new EditorError('Could not load the list of posts. Please retry.');
         for (const file of files) {
-          if (file.type !== 'file' || !file.name.endsWith('.md') ||
-              !validName(file.name.slice(0, -3)) || !shaPattern.test(file.sha)) continue;
-          const option = new Option(file.name, file.name);
-          option.dataset.sha = file.sha;
-          list.add(option);
+          if (file?.type !== 'file' || !validPostName(file.name) || !shaPattern.test(file.sha)) continue;
+          const row = document.createElement('label');
+          const radio = document.createElement('input');
+          radio.type = 'radio';
+          radio.name = 'published-post';
+          radio.value = file.name;
+          radio.dataset.sha = file.sha;
+          radio.checked = !list.childElementCount;
+          const caption = document.createElement('span');
+          const heading = recentTitles.get(file.sha) || file.title;
+          caption.textContent = heading || file.name.replace(/\.md$/, '').replaceAll('_', ' ');
+          const fileLabel = document.createElement('small');
+          fileLabel.textContent = file.name;
+          caption.append(fileLabel);
+          row.append(radio, caption);
+          list.append(row);
         }
-        list.disabled = loadPost.disabled = !list.length;
-        libraryStatus.textContent = list.length ? 'Keep the file name to update the same link.' : 'No posts to open yet.';
+        list.disabled = loadPost.disabled = !list.childElementCount;
+        libraryStatus.textContent = list.childElementCount ? 'Editing the title keeps the original link.' : 'No posts to open yet.';
       } catch (error) {
         libraryError(error, version);
       }
@@ -750,7 +870,7 @@
     retryLibrary.addEventListener('click', refreshLibrary);
     byId('cancel-library').addEventListener('click', () => library.close());
     loadPost.addEventListener('click', async () => {
-      const selected = list.selectedOptions[0];
+      const selected = list.querySelector('input:checked');
       if (!connected() || !selected || loadPost.disabled) return;
       const version = ++libraryRequest;
       const name = selected.value;
@@ -771,7 +891,7 @@
         libraryError(error, version);
       } finally {
         if (version === libraryRequest && retryLibrary.hidden) {
-          loadPost.disabled = !list.length;
+          loadPost.disabled = !list.childElementCount;
           list.disabled = false;
         }
       }
@@ -801,7 +921,7 @@
       clearResult();
       const progress = document.createElement('span');
       progress.textContent = 'Saved to GitHub. Waiting for Pages to publish. ';
-      const href = 'https://seventianyu.github.io/content/' + name.slice(0, -3) + '.html';
+      const href = 'https://seventianyu.github.io/content/' + encodeURIComponent(name.slice(0, -3)) + '.html';
       result.append(progress, link('Check deployment', viewer + '/actions'), ' · ',
         link('View commit', viewer + '/commit/' + commit));
       let checks = 0;
@@ -850,7 +970,7 @@
       const text = markdown();
       if (!text) return;
       const name = filename();
-      if (!name.endsWith('.md') || !validName(name.slice(0, -3))) return;
+      if (!validPostName(name)) return;
       if (/github_pat_[a-zA-Z0-9_]{20,}/.test(text) || (access && text.includes(access))) {
         showStatus('This post appears to contain a GitHub token. Remove it before publishing.', true);
         return;
@@ -870,7 +990,7 @@
       sessionCheck++;
       controls();
       showStatus(writer ? 'Preparing your post…' : 'Checking the file on GitHub…');
-      const path = directory + '/' + name;
+      const path = directory + '/' + encodeURIComponent(name);
       let submitting = false;
       try {
         // The hosted writer checks for conflicting edits on the server.
@@ -893,7 +1013,9 @@
         } });
         if (!shaPattern.test(saved.content?.sha) || !shaPattern.test(saved.commit?.sha)) throw new Error();
         revision = { name, sha: saved.content.sha, text };
-        slug.value = name.slice(0, -3);
+        recentTitles.set(revision.sha, title.value.trim());
+        customName = false;
+        syncName();
         unsaved = false;
         showStatus('');
         followBuild(saved.commit.sha, name);

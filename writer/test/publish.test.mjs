@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { publish } from '../lib/publish.mjs';
+import { titleStem, fitStem, validPostName } from '../lib/post-files.mjs';
 
 const token = 'mock-session-credential';
 const sha = 'a'.repeat(40);
@@ -53,6 +54,32 @@ test('create commits one UTF-8 Markdown post to the fixed branch, with no extra 
   assert(!calls[1].body.includes(token));
 });
 
+test('filenames retain case and Unicode while collapsing punctuation and whitespace', () => {
+  for (const [title, expected] of [
+    [' My Title:  AI + GitHub？ ', 'My_Title_AI_GitHub'],
+    ['《Hello，世界》 — 文章 01！', 'Hello_世界_文章_01'],
+    ['A/file: ../Intro&Review?#', 'A_file_Intro_Review'],
+    ['Cafe\u0301 - 一天', 'Café_一天'],
+    ['Index', 'Index_post'], ['🌱', 'Post'],
+    ['a'.repeat(250), 'a'.repeat(250)],
+    ['山'.repeat(100), '山'.repeat(83)],
+    ['A'.repeat(249) + ' 山', 'A'.repeat(249)]
+  ]) {
+    const stem = fitStem(titleStem(title));
+    assert.equal(stem, expected);
+    assert.ok(validPostName(stem + '.md'));
+  }
+});
+
+test('publish long Unicode filenames with a single URL-encoded path segment', async () => {
+  const { send, calls } = setup(missing, saved);
+  const name = 'AI_' + '月'.repeat(60) + '.md';
+  await send({ name });
+  const path = url.replace(input.name, encodeURIComponent(name));
+  assert.deepEqual(calls.map(r => r.url), [path + '?ref=main', path]);
+  assert.equal(JSON.parse(calls[1].body).message, 'Publish ' + name);
+});
+
 test('update requires the exact file version, including at the final write', async () => {
   const { send, calls } = setup([200, current], [200, fresh]);
   await send({ sha, content: encode(header.replace('order: 1\n', '') + body) });
@@ -74,8 +101,8 @@ test('reject missing credentials, invalid file names and unsafe chunk envelopes 
   for (const options of [{ token: '' }, { sessionId: '../other' }, { sessionId: '' }]) {
     await rejected(send({}, options), 401);
   }
-  for (const name of ['../p.md', 'a/../b.md', 'a--b.md', '-a.md', 'A.md', 'a.md?ref=x', 'a.html',
-    'a'.repeat(81) + '.md', 'index.md', 'writing.md', 'about.md', 'readme.md']) {
+  for (const name of ['../p.md', 'a/../b.md', '_a.md', '-a.md', 'a.b.md', 'a.md?ref=x', 'a.html',
+    'a'.repeat(251) + '.md', '山'.repeat(84) + '.md', 'InDeX.md', 'index.md', 'writing.md', 'about.md', 'readme.md']) {
     await rejected(send({ name }), 400);
   }
   for (const fields of [

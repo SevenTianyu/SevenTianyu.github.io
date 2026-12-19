@@ -1,10 +1,12 @@
 import { writeFileSync } from 'node:fs';
+import { fitStem, titleStem, validPostName } from '../writer/lib/post-files.mjs';
 const categories = ['Essays', 'Books', 'Tech'];
-const validSlug = slug => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) && !['index', 'readme'].includes(slug);
 
-const [slug, title, category = 'Essays'] = process.argv.slice(2);
-if (!slug || !validSlug(slug) || !title?.trim() || !categories.includes(category)) {
-  console.error('npm run new -- an-afternoon "An Afternoon" Essays\nUse lowercase letters, digits and hyphens in the filename. Choose Essays, Books or Tech.');
+const args = process.argv.slice(2);
+const [custom, title, category = 'Essays'] = args.length === 1 ? ['', args[0]] : args;
+const slug = custom || fitStem(titleStem(title || ''));
+if (!title?.trim() || !validPostName(slug + '.md') || !categories.includes(category)) {
+  console.error('npm run new -- "An Afternoon"\nFor a custom file name and category, use npm run new -- My_Afternoon "An Afternoon" Essays');
   process.exit(1);
 }
 const path = `content/${slug}.md`;

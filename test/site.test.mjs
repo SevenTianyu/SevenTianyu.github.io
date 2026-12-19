@@ -7,12 +7,17 @@ import { test } from 'node:test';
 test('GitHub Pages renders uploaded Markdown, images, and only published posts', t => {
   const cwd = mkdtempSync(resolve('.test-site-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
-  for (const name of ['_config.yml', '_layouts', '_includes', 'index.html', 'about.html', 'writing.html', 'write.html', 'assets']) {
+  for (const name of ['_config.yml', '_layouts', '_includes', 'index.html', 'about.html', 'writing.html', 'write.html', 'posts.json', 'assets']) {
     cpSync(name, join(cwd, name), { recursive: true });
   }
   mkdirSync(join(cwd, 'content'));
   const upload = (name, data) => writeFileSync(join(cwd, 'content', name), data);
   const read = name => readFileSync(join(cwd, 'dist', name), 'utf8');
+  const build = () => execFileSync(process.execPath, [resolve('scripts/build.mjs')], { cwd, stdio: 'inherit' });
+  build();
+  assert.deepEqual(JSON.parse(read('posts.json')), []);
+  assert.match(read('writing.html'), /No posts yet/);
+
   const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
   upload('dot.png', Buffer.from(png, 'base64'));
   upload('plain.md', `# Plain upload\n\n![File](dot.png)\n\n![Inline](data:image/png;base64,${png})\n`);
@@ -21,13 +26,34 @@ test('GitHub Pages renders uploaded Markdown, images, and only published posts',
   }
   upload('hidden.md', '---\ntitle: Hidden\npublished: false\norder: 99\n---\nPrivate draft\n');
 
-  execFileSync(process.execPath, [resolve('scripts/build.mjs')], { cwd, stdio: 'inherit' });
+  upload('draft.md', '---\ntitle: Not ready\ndraft: true\norder: 88\n---\nAnother private draft\n');
+  const extra = [
+    { name: 'note-1797678582321.md', title: 'An older note' },
+    { name: 'a'.repeat(250) + '.md', title: '250 ASCII bytes' },
+    { name: '树'.repeat(83) + '.md', title: '山坡与山顶，“慢慢走” & "words"！' },
+    { name: 'Upper_Case.md', title: 'Case & punctuation: “one”, two…' }
+  ];
+  for (const [i, post] of extra.entries()) {
+    upload(post.name, `---\ntitle: ${JSON.stringify(post.title)}\ncategory: Books\norder: ${i + 5}\n---\nPrivate metadata must stay out of the index.\n`);
+  }
+  upload('2024-01-02-walk.md', '# 山坡 & a book, "one" and an author’s note.\n\nSome text.\n');
+
+  build();
 
   const listings = page => [...read(page).matchAll(/<li data-category="([^"]+)">\s*<a href="([^"]+)"/g)]
-    .map(([, category, href]) => [category, href]);
-  const recent = ['four', 'three', 'two', 'one'].map(name => ['Tech', `content/${name}.html`]);
-  assert.deepEqual(listings('index.html'), recent);
-  assert.deepEqual(listings('writing.html'), [...recent, ['Essays', 'content/plain.html']]);
+    .map(([, category, href]) => [category, decodeURIComponent(href)]);
+  const archive = [
+    // Kramdown applies smart quotes to Markdown headings, but leaves YAML titles intact.
+    { name: '2024-01-02-walk.md', title: '山坡 & a book, “one” and an author’s note.', category: 'Essays' },
+    ...extra.reverse().map(post => ({ ...post, category: 'Books' })),
+    ...['four', 'three', 'two', 'one'].map(title => ({ name: title + '.md', title, category: 'Tech' })),
+    { name: 'plain.md', title: 'Plain upload', category: 'Essays' }
+  ];
+  const links = archive.map(({ name, category }) => [category, 'content/' + name.slice(0, -3) + '.html']);
+  assert.deepEqual(listings('index.html'), links.slice(0, 4));
+  assert.deepEqual(listings('writing.html'), links);
+  for (const [, href] of links) assert.ok(existsSync(join(cwd, 'dist', href)), href);
+  assert.deepEqual(JSON.parse(read('posts.json')), archive.map(({ name, title }) => ({ name, title })));
   assert.equal(existsSync(join(cwd, 'dist/content/hidden.html')), false);
   const plain = read('content/plain.html');
   assert.match(plain, /Content-Security-Policy" content="script-src 'none'/);

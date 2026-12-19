@@ -74,6 +74,22 @@ async function check(browser, scenario) {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     if (scenario === 'offline') {
       assert(await field('#publish').isHidden() && await field('#connect').isHidden());
+      await field('#title').fill('Hello,   GitHub! 你好');
+      assert.equal(await field('#slug').inputValue(), 'Hello_GitHub_你好');
+      await field('#slug').fill('My_File.md');
+      await field('#title').fill('New title!');
+      assert.equal(await field('#slug').inputValue(), 'My_File');
+      await field('#reset-name').click();
+      assert.equal(await field('#slug').inputValue(), 'New_title');
+      const long = '中文'.repeat(60);
+      await field('#title').fill(long);
+      assert.equal(await field('#slug').inputValue(), long.slice(0, 83));
+      assert.equal(await field('#title').inputValue(), long);
+      await field('#title').fill('AI 与 Writing，' + 'X'.repeat(96));
+      await field('#body').fill('A draft.');
+      const download = page.waitForEvent('download');
+      await field('[type=submit]').first().click();
+      assert.equal((await download).suggestedFilename(), 'AI_与_Writing_' + 'X'.repeat(96) + '.md');
       return;
     }
     await field('#title').fill('Notes 月');
@@ -169,16 +185,19 @@ async function checkLogin(browser) {
         if (!data.name) {
           assert.deepEqual(data, {});
           if (++listRequests === 1) return route.abort('failed');
-          return route.fulfill({ json: { files: [{ type: 'file', name: 'notes.md', sha }] } });
+          return route.fulfill({ json: { files: [
+            { type: 'file', name: 'Other_文章.md', title: 'A second post', sha: 'd'.repeat(40) },
+            { type: 'file', name: 'note-123.md', title: 'Published title', sha }
+          ] } });
         }
-        assert.deepEqual(data, { name: 'notes.md', sha });
+        assert.deepEqual(data, { name: 'note-123.md', sha });
         const body = '# Published title\n\nOriginal body.';
         return route.fulfill({ body, contentType: 'text/plain; charset=utf-8',
           headers: { 'X-Post-Bytes': String(Buffer.byteLength(body)) } });
       }
       assert.equal(pathname, '/api/posts');
       if (expired) return route.fulfill({ status: 401, json: { error: 'Expired' } });
-      assert.equal(data.name, 'notes.md');
+      assert.equal(data.name, parts.length ? 'note-123.md' : 'Notes_月.md');
       assert.match(data.upload, /^[0-9a-f]{32}$/);
       assert.equal(data.sha, parts.length ? sha : undefined);
       parts.push(data);
@@ -196,7 +215,7 @@ async function checkLogin(browser) {
     assert.equal(await field('#token').count(), 0);
     assert.equal(await field('#token-option a').getAttribute('href'), site + '?token');
     await field('#title').fill('Notes 月');
-    await field('#slug').fill('notes');
+    assert.equal(await field('#slug').inputValue(), 'Notes_月');
     await field('#body').fill('An unpublished café.');
     await field('#draft').check();
     assert(await field('#publish').isDisabled());
@@ -223,11 +242,19 @@ async function checkLogin(browser) {
     assert.equal(await page.evaluate(() => document.cookie + localStorage.length + sessionStorage.length), '00');
     await field('#open-published').click();
     await field('#retry-library').click();
+    await field('#post-list label').filter({ hasText: 'Published title' }).click();
     await field('#load-post').click();
     await field('#library').waitFor({ state: 'hidden' });
     assert.equal(listRequests, 2);
     assert.equal(await field('#publish').textContent(), 'Publish changes');
     assert.equal(await field('#body').inputValue(), 'Original body.');
+    await field('#title').fill('A different title');
+    assert.equal(await field('#slug').inputValue(), 'note-123');
+    await field('#slug').fill('Other_copy');
+    assert.equal(await field('#publish').textContent(), 'Publish');
+    await field('#reset-name').click();
+    assert.equal(await field('#slug').inputValue(), 'note-123');
+    assert.equal(await field('#publish').textContent(), 'Publish changes');
     await field('#body').evaluate(el => {
       // Avoid laying out 2.4 MB of filler in a 320px viewport.
       el.hidden = true;
