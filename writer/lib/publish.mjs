@@ -1,5 +1,5 @@
 import { isUtf8 } from 'node:buffer';
-import { previewKeys, validPostName, validPostText, validPreviewImage } from './post-files.mjs';
+import { previewKeys, validPostDate, validPostName, validPostText, validPreviewImage } from './post-files.mjs';
 
 const directory = 'https://api.github.com/repos/SevenTianyu/SevenTianyu.github.io/contents/content/';
 const partSize = 3 * 1024 * 1024; // Base64 characters, always on a four-character boundary.
@@ -35,9 +35,10 @@ function validatePart({ intent, name, sha, content, index, total }) {
 
 // Match only fields emitted by the editor. Arbitrary Jekyll fields could
 // change the output path or override the site's rendering settings.
+const optionalFields = ['date', ...previewKeys];
 const postHeader = new RegExp(
   '^---\\ntitle: ([^\\n]+)\\ncategory: (?:Essays|Books|Tech)\\n(?:order: \\d{1,15}\\n)?' +
-  previewKeys.map(key => '(?:' + key + ': ([^\\n]+)\\n)?').join('') +
+  optionalFields.map(key => '(?:' + key + ': ([^\\n]+)\\n)?').join('') +
   'published: true\\n---\\n'
 );
 
@@ -50,12 +51,13 @@ function validatePost(content, token) {
     fail(400, 'Check the post fields and body, and uncheck Save as draft.');
   }
   const values = [text];
-  for (const [index, key] of ['title', ...previewKeys].entries()) {
+  for (const [index, key] of ['title', ...optionalFields].entries()) {
     const raw = header[index + 1];
     if (raw === undefined) continue;
     let value;
     try { value = JSON.parse(raw); } catch { /* Reject below. */ }
     if (!validPostText(value) || !value.trim()) fail(400, 'Enter single-line text for ' + key + '.');
+    if (key === 'date' && !validPostDate(value)) fail(400, 'Use a valid publication date in YYYY-MM-DD format.');
     if (key === 'image' && !validPreviewImage(value)) fail(400, 'Use a site image path or HTTPS image URL.');
     values.push(value);
   }

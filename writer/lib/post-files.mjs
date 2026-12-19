@@ -5,6 +5,23 @@ const reservedName = /^(?:index|readme|about|writing)$/i;
 
 export const previewKeys = ['description', 'image', 'image_alt'];
 
+// A post has a calendar day, independent of the author's device time zone.
+export function validPostDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000')) return false;
+  const day = new Date(value + 'T00:00:00Z');
+  return Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === value;
+}
+
+const siteCalendar = new Intl.DateTimeFormat('en', {
+  timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit'
+});
+
+export function postDate(timestamp = Date.now()) {
+  const parts = siteCalendar.formatToParts(Number(timestamp));
+  const { year, month, day } = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return [year.padStart(4, '0'), month, day].join('-');
+}
+
 // The editor and the server accept the same single-line front matter.
 export function validPostText(value) {
   return typeof value === 'string' && !/[\x00-\x1f\x7f-\x9f\u2028\u2029\ud800-\udfff]/u.test(value);

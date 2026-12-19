@@ -44,14 +44,28 @@ test('GitHub Pages renders uploaded Markdown, images, and only published posts',
     upload(post.name, `---\ntitle: ${JSON.stringify(post.title)}\ncategory: Books\norder: ${i + 5}\n${fields}---\nA **walk** with [a map](https://example.org/).\n`);
   }
   upload('2024-01-02-walk.md', '# 山坡 & a book, "one" and an author’s note.\n\n' + 'Some text. '.repeat(30));
+  // A later import may have an earlier original date. Retain order only as a tie-breaker.
+  const dated = [
+    { name: 'newer.md', title: 'Second on the same day', date: '"2025-03-04"', order: 12, day: '2025-03-04' },
+    { name: 'older.md', title: 'First on the same day', date: '2025-03-04', order: 9, day: '2025-03-04' },
+    { name: 'legacy.md', title: 'Legacy timestamp', order: Date.parse('2025-02-28T16:05:00Z'), day: '2025-03-01' },
+    { name: '2026-03-04-reprint.md', title: 'Earlier publication', date: '"2024-02-29"', order: 1800000000000, day: '2024-02-29' },
+    { name: 'long-ago.md', title: 'From the archive', date: '"1969-07-20"', order: 1900000000000, day: '1969-07-20' }
+  ];
+  for (const item of dated) {
+    const date = item.date ? 'date: ' + item.date + '\n' : '';
+    upload(item.name, `---\ntitle: ${item.title}\norder: ${item.order}\n${date}---\nText\n`);
+  }
 
   build();
 
   const listings = page => [...read(page).matchAll(/<li data-category="([^"]+)">\s*<a href="([^"]+)"/g)]
     .map(([, category, href]) => [category, decodeURIComponent(href)]);
   const archive = [
+    ...dated.slice(0, 4).map(post => ({ ...post, category: 'Essays' })),
     // Kramdown applies smart quotes to Markdown headings, but leaves YAML titles intact.
-    { name: '2024-01-02-walk.md', title: '山坡 & a book, “one” and an author’s note.', category: 'Essays' },
+    { name: '2024-01-02-walk.md', title: '山坡 & a book, “one” and an author’s note.', category: 'Essays', day: '2024-01-02' },
+    { ...dated[4], category: 'Essays' },
     ...extra.reverse().map(post => ({ ...post, category: 'Books' })),
     ...['four', 'three', 'two', 'one'].map(title => ({ name: title + '.md', title, category: 'Tech' })),
     { name: 'plain.md', title: 'Plain upload', category: 'Essays' }
@@ -59,6 +73,17 @@ test('GitHub Pages renders uploaded Markdown, images, and only published posts',
   const links = archive.map(({ name, category }) => [category, 'content/' + name.slice(0, -3) + '.html']);
   assert.deepEqual(listings('index.html'), links.slice(0, 4));
   assert.deepEqual(listings('writing.html'), links);
+  const dates = page => [...read(page).matchAll(/<time datetime="([^"]+)">/g)].map(([, day]) => day);
+  const days = archive.map(post => post.day).filter(Boolean);
+  assert.deepEqual(dates('writing.html'), days);
+  assert.deepEqual(dates('index.html'), days.slice(0, 4));
+  for (const { name, day } of archive.filter(item => item.day)) {
+    const article = read('content/' + name.slice(0, -3) + '.html');
+    assert.ok(article.includes('<time class="publication-date" datetime="' + day + '">'));
+  }
+  assert.match(read('content/2026-03-04-reprint.html'), /datetime="2024-02-29">February 29, 2024<\/time>/);
+  assert.doesNotMatch(read('content/plain.html'), /<time /);
+  assert.doesNotMatch(read('about.html'), /<time /);
   for (const [, href] of links) assert.ok(existsSync(join(cwd, 'dist', href)), href);
   assert.deepEqual(JSON.parse(read('posts.json')), archive.map(({ name, title }) => ({ name, title })));
   const paired = read('content/two-thoughts.html');

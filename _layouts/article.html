@@ -5,6 +5,10 @@ layout: default
 <main class="reading">
   <article>
     {% include article-heading.html %}
+    {% capture published_on %}{% include post-date.html item=page %}{% endcapture %}
+    {% if published_on != empty %}
+      <time class="publication-date" datetime="{{ published_on }}">{{ published_on | date: "%B %-d, %Y" }}</time>
+    {% endif %}
     <div class="prose">
       {% assign marker = '<h2 id="experiment-appendix">Experiment appendix</h2>' %}
       {% assign sections = content | split: marker %}

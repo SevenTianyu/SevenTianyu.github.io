@@ -2,6 +2,7 @@
 title: "The Man Outside Memory"
 category: Essays
 order: 1797684518547
+date: "2026-12-19"
 description: "A man wakes up and reads his replica’s diary. If we can copy memories and manufacture sensations, what do we still have to live through ourselves?"
 image: "/assets/social/The_Man_Outside_Memory-5051e35ef6b2.png"
 image_alt: "The Man Outside Memory. Two men. One unfinished road. An orange trail runs through two overlapping profiles drawn in blue contour lines and continues beyond them."

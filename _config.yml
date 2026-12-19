@@ -3,6 +3,7 @@ email: treeyeert@gmail.com
 repository: SevenTianyu/SevenTianyu.github.io
 url: https://seventianyu.github.io
 baseurl: ""
+timezone: Asia/Shanghai
 theme: null
 markdown: kramdown
 exclude:

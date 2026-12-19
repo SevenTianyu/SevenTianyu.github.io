@@ -1,0 +1,18 @@
+{%- comment -%}
+  One calendar day for the archive, home and article. Never use the build
+  date for an undated page. Older editor versions saved epoch milliseconds.
+{%- endcomment -%}
+{%- assign day = include.item.date | append: '' | strip -%}
+{%- if day == empty -%}
+  {%- assign stamp = include.item.order | plus: 0 -%}
+  {%- if stamp >= 1000000000000 and stamp < 10000000000000 -%}
+    {%- assign day = stamp | divided_by: 1000 | date: '%Y-%m-%d' -%}
+  {%- else -%}
+    {%- assign day = include.item.name | slice: 0, 10 -%}
+  {%- endif -%}
+{%- endif -%}
+{%- if day.size == 10 -%}
+  {%- assign compact = day | date: '%Y%m%d' -%}
+  {%- assign normalized = day | date: '%Y-%m-%d' -%}
+  {%- if compact.size == 8 and normalized == day -%}{{ day }}{%- endif -%}
+{%- endif -%}

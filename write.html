@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'sha256-lmuikh20JQWNvniIE0bY/IGqfMWSJdX6Hgur9tYBTpk='; style-src 'unsafe-inline'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'sha256-5aJ60OIYg+cCmix/lKgM1CFp2reZRy2hTOPFKCROXNw='; style-src 'unsafe-inline'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow">
   <title>Write a post · treeyeert</title>
@@ -31,9 +31,18 @@
     ::placeholder { color: #687383; opacity: 1; }
     [hidden] { display: none !important; }
     #title { font-size: 21px; }
+    .post-info {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px 22px; margin: 18px 0 22px;
+    }
+    .publication { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+    #date {
+      background: transparent; padding: 5px 0; min-width: 0; border: 0;
+      border-bottom: 1px solid #c7cdd0; border-radius: 0; font-variant-numeric: tabular-nums;
+    }
     fieldset {
       display: flex; flex-wrap: wrap; column-gap: 22px; align-items: center;
-      border: 0; margin: 18px 0 22px; padding: 0; min-width: 0;
+      border: 0; margin: 0; padding: 0; min-width: 0;
     }
     legend { float: left; padding: 0; }
     input[type=radio], input[type=checkbox] { margin: 0 6px 0 0; width: 16px; height: 16px; vertical-align: -2px; }
@@ -177,12 +186,18 @@
     <form autocomplete="off" novalidate>
       <label for="title">Title</label>
       <input type="text" id="title" placeholder="Post title" required>
-      <fieldset>
-        <legend>Category</legend>
-        <label><input type="radio" name="category" value="Essays" checked>Essays</label>
-        <label><input type="radio" name="category" value="Books">Books</label>
-        <label><input type="radio" name="category" value="Tech">Tech</label>
-      </fieldset>
+      <div class="post-info">
+        <fieldset>
+          <legend>Category</legend>
+          <label><input type="radio" name="category" value="Essays" checked>Essays</label>
+          <label><input type="radio" name="category" value="Books">Books</label>
+          <label><input type="radio" name="category" value="Tech">Tech</label>
+        </fieldset>
+        <div class="publication">
+          <label for="date">Publication date</label>
+          <input id="date" type="date" min="0001-01-01" max="9999-12-31" required>
+        </div>
+      </div>
       <label for="body">Body <small>Use plain text or Markdown. Leave a blank line between paragraphs.</small></label>
       <textarea id="body" aria-describedby="image-help" required></textarea>
       <div class="images">
@@ -289,6 +304,23 @@
 
     const previewKeys = ['description', 'image', 'image_alt'];
 
+    // A post has a calendar day, independent of the author's device time zone.
+    function validPostDate(value) {
+      if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000')) return false;
+      const day = new Date(value + 'T00:00:00Z');
+      return Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === value;
+    }
+
+    const siteCalendar = new Intl.DateTimeFormat('en', {
+      timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit'
+    });
+
+    function postDate(timestamp = Date.now()) {
+      const parts = siteCalendar.formatToParts(Number(timestamp));
+      const { year, month, day } = Object.fromEntries(parts.map(part => [part.type, part.value]));
+      return [year.padStart(4, '0'), month, day].join('-');
+    }
+
     // The editor and the server accept the same single-line front matter.
     function validPostText(value) {
       return typeof value === 'string' && !/[\x00-\x1f\x7f-\x9f\u2028\u2029\ud800-\udfff]/u.test(value);
@@ -357,6 +389,8 @@
     }
     // END post-files.mjs
 
+    const publicationDate = byId('date');
+    publicationDate.value = postDate(order);
     const picker = document.getElementById('picker');
     const imageStatus = document.getElementById('image-status');
     const previews = document.getElementById('previews');
@@ -431,7 +465,16 @@
         order = meta.order || null;
         revision = sha ? { name, sha } : null;
         imported = !sha && !!name;
+        // Preserve genuinely undated published posts. New local files start today.
+        const prefix = name.slice(0, 10);
+        const inferred = /^[1-9]\d{12}$/.test(order) ? postDate(order)
+          : validPostDate(prefix) ? prefix : sha ? '' : postDate();
+        publicationDate.value = meta.date ?? inferred;
+      } else if (meta.date) {
+        publicationDate.value = meta.date;
       }
+      publicationDate.required = !!publicationDate.value;
+      publicationDate.setCustomValidity('');
       title.value = meta.title || '';
       body.value = content;
       // A published URL stays fixed. A new draft can follow title edits.
@@ -487,7 +530,7 @@
         const header = content.match(/^--- *\n([\s\S]*?)\n--- *(?:\n|$)/);
         if (!header) throw new Error();
         for (const line of header[1].split('\n').filter(line => line.trim())) {
-          const field = line.match(/^(title|category|order|description|image|image_alt|published):\s*(.*?)\s*$/);
+          const field = line.match(/^(title|category|order|date|description|image|image_alt|published):\s*(.*?)\s*$/);
           if (!field || Object.hasOwn(meta, field[1])) throw new Error();
           const [, key, value] = field;
           if (!value && !previewKeys.includes(key)) throw new Error();
@@ -499,6 +542,9 @@
         }
         if (meta.category && !['Tech','Essays','Books'].includes(meta.category)) throw new Error();
         if (meta.order && !/^\d{1,15}$/.test(meta.order)) throw new Error();
+        if (Object.hasOwn(meta, 'date') && !validPostDate(meta.date)) {
+          throw new EditorError('Use a valid publication date in YYYY-MM-DD format.');
+        }
         if (meta.published && !['true','false'].includes(meta.published)) throw new Error();
         content = content.slice(header[0].length).replace(/^\n/, '');
       }
@@ -530,8 +576,9 @@
       let post;
       try {
         post = parseFile(new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()));
-      } catch {
-        fileStatus.textContent = 'Could not open this file. Use a plain UTF-8 Markdown file or a download from this editor. You can upload custom front matter directly to GitHub.';
+      } catch (error) {
+        fileStatus.textContent = error instanceof EditorError ? error.message :
+          'Could not open this file. Use a plain UTF-8 Markdown file or a download from this editor. You can upload custom front matter directly to GitHub.';
         return;
       }
       if (target !== revision || saving || deleting) return;
@@ -664,6 +711,9 @@
       if (saving || body.readOnly) return;
       syncName();
       title.setCustomValidity(title.value.trim() && validPostText(title.value) ? '' : 'Enter a single-line title.');
+      const day = publicationDate.value;
+      publicationDate.setCustomValidity((publicationDate.required || day) && !validPostDate(day)
+        ? 'Choose a valid publication date.' : '');
       body.setCustomValidity(body.value.trim() ? '' : 'Write the body of your post.');
       slug.setCustomValidity(title.value.trim() && !validPostName(filename()) ? 'Enter a file name.' : '');
       const preview = [];
@@ -687,6 +737,7 @@
         'title: ' + JSON.stringify(title.value.trim()),
         'category: ' + category.value,
         ...(order ? ['order: ' + order] : []),
+        ...(day ? ['date: ' + JSON.stringify(day)] : []),
         ...preview,
         'published: ' + !draft.checked,
         '---', '', text, ''
@@ -1034,7 +1085,10 @@
         if (version !== libraryRequest || !library.open || !selected.isConnected) return;
         let post;
         try { post = parseFile(text); }
-        catch { throw new EditorError('This file uses custom metadata. Edit it directly on GitHub.'); }
+        catch (error) {
+          if (error instanceof EditorError) throw error;
+          throw new EditorError('This file uses custom metadata. Edit it directly on GitHub.');
+        }
         const loaded = loadEditor(name, post, sha);
         library.close();
         if (loaded) title.focus();
@@ -1421,6 +1475,7 @@
         } });
         if (!shaPattern.test(saved.content?.sha) || !shaPattern.test(saved.commit?.sha)) throw new Error();
         revision = { name, sha: saved.content.sha, text };
+        publicationDate.required = !!publicationDate.value;
         imported = false;
         recentTitles.set(revision.sha, title.value.trim());
         customName = false;

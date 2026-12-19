@@ -4,7 +4,7 @@
 
 ## Publish with Codex
 
-Use the [treeyeert-publish skill](.agents/skills/treeyeert-publish/SKILL.md) with a title and manuscript. Ask for a preview to keep the draft local, or explicitly ask to publish. For an update, include the existing link. The skill writes a summary, prepares the cover and its alternative text, and checks that the writer can reopen the Markdown. Only an authorized GitHub user can push a post.
+Use the [treeyeert-publish skill](.agents/skills/treeyeert-publish/SKILL.md) with a title and manuscript. To republish a piece from another platform, include its original publication date. Ask for a preview to keep the draft local, or explicitly ask to publish. For an update, include the existing link. The skill writes a summary, prepares the cover and its alternative text, and checks that the writer can reopen the Markdown. Only an authorized GitHub user can push a post.
 
 The scripts run from this repository. Use `npm ci` and a Playwright Chromium installation, or set `CHROMIUM_PATH`. A local preparation run uses `node scripts/prepare-post.mjs body.md details.json`. For an edit, append `--update Original.md`. The [skill instructions](.agents/skills/treeyeert-publish/SKILL.md) describe the input format. This step writes files locally without pushing them.
 
@@ -14,7 +14,10 @@ After `npm run build`, run `node scripts/check-post.mjs Original.md` to verify a
 
 1. Open [the online editor](https://seventianyu.github.io/write.html). Choose **Sign in with GitHub** and follow the instructions below. Only SevenTianyu can publish.
 2. Enter a title, choose Essays, Books or Tech, and write. Paste screenshots directly in the body or choose **Add images**. Edit the words in the first pair of brackets to describe each image.
-3. Click **Publish**. The editor saves the Markdown and embedded images together in `content/` on `main`. A successful commit starts a GitHub Pages build. When Pages finishes, click **View post**. The homepage shows the latest four posts. Writing lists them all.
+3. Check **Publication date**. New posts default to today in Beijing (UTC+8). For an older piece, choose the day it first appeared. The date sets the displayed day and reading order. Publishing starts as soon as you click **Publish**, even if you choose a future date.
+4. Click **Publish**. The editor saves the Markdown and embedded images together in `content/` on `main`. A successful commit starts a GitHub Pages build. When Pages finishes, click **View post**.
+
+The homepage shows the four newest posts by publication date. In [Writing](https://seventianyu.github.io/writing.html), choose **Newest first** or **Oldest first**. You can also filter by category. To correct a date, choose **Open published** in the editor, select the article, click **Edit post**, change **Publication date** and click **Publish changes**. The URL stays the same.
 
 ### Follow a deployment
 
@@ -64,14 +67,15 @@ Upload a plain UTF-8 file such as `2026-01-15-a-walk.md`. Start with a single ti
 I took the long way home.
 ```
 
-The default category is Essays. A `YYYY-MM-DD-` filename prefix sorts plain posts by date. The editor sets a numeric `order` automatically. Files without either sort below dated posts in reverse filename order. Choose unique names and avoid `index.md` and `README.md`.
+The default category is Essays. Choose unique names and avoid `index.md` and `README.md`. The site reads `date` first. For older files it can use the editor's timestamp in `order`, then a `YYYY-MM-DD-` filename prefix. Posts without a known date appear last in both directions. The original `order` breaks ties for posts published on the same day.
 
-To set a category, put this optional header at the very top. You can omit the Markdown heading when setting `title` here.
+To set a date or category, put this optional header at the very top. You can omit the Markdown heading when setting `title` here.
 
 ```yaml
 ---
 title: "Field notes"
 category: Tech
+date: "2020-04-05"
 published: true
 ---
 ```
@@ -106,6 +110,8 @@ Both PNGs are ready to publish. To redraw them after a design change, run `npm c
 ## Local preview
 
 An exported project includes `dist/index.html`. Unzip the whole folder and open that file. To rebuild from source, install Node.js 22+ and either the `github-pages` gem or Docker. Run `npm run build` to generate `dist/` and `npm test` to verify a temporary set of posts. Create a draft with `npm run new -- "An afternoon"` or specify a custom name and category with `npm run new -- an-afternoon "An afternoon" Essays`. Change `published: false` to `published: true` to publish it.
+
+Add `--date YYYY-MM-DD` when creating a draft to set its original publication date, as in `npm run new -- "An afternoon" --date 2020-04-05`.
 
 GitHub Pages uses the built-in Jekyll build from the root of `main`. No custom workflow or local build is needed to publish. Settings live in `_config.yml`, page templates in `_layouts/` and `_includes/`, styles in `assets/style.css`. Run `npm run mountain` after editing the contour coordinates.
 

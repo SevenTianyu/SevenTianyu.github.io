@@ -19,12 +19,18 @@
   <ul class="post-list">
     {% for key in sorted limit:count %}
       {% assign index = key | split: ':' | last | plus: 0 %}
+      {% assign published_on = key | split: ':' | first %}
       {% assign post = posts[index] %}
       {% assign category = post.category | default: 'Essays' %}
       <li data-category="{{ category | escape }}">
         <a href="{{ post.url | remove_first: '/' | escape }}">
           <span class="post-title">{% include title.html item=post %}</span>
-          <span class="category">{{ category | escape }}</span>
+          <span class="post-meta">
+            <span class="category">{{ category | escape }}</span>
+            {% if published_on != '0000-00-00' %}
+              <time datetime="{{ published_on }}">{{ published_on | date: "%b %-d, %Y" }}</time>
+            {% endif %}
+          </span>
         </a>
       </li>
     {% endfor %}

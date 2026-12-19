@@ -2,6 +2,36 @@
 const filters = document.querySelector('.filters');
 const buttons = [...document.querySelectorAll('.filters button')];
 const rows = [...document.querySelectorAll('.post-list li')];
+const sort = document.querySelector('#post-sort');
+
+// Jekyll supplies newest first, including a stable order for same-day posts.
+// Always start from those rows so changing category never loses the sort.
+function showOrder() {
+  const dated = rows.filter(row => row.querySelector('time'));
+  const undated = rows.filter(row => !row.querySelector('time'));
+  if (sort.value === 'oldest') dated.reverse();
+  document.querySelector('.post-list').append(...dated, ...undated);
+}
+
+function restoreOrder() {
+  const oldest = new URLSearchParams(location.search).get('sort') === 'oldest';
+  sort.value = oldest ? 'oldest' : 'newest';
+  showOrder();
+}
+
+if (sort && rows.length) {
+  sort.addEventListener('change', () => {
+    showOrder();
+    if (location.protocol === 'file:') return;
+    const url = new URL(location.href);
+    if (sort.value === 'oldest') url.searchParams.set('sort', 'oldest');
+    else url.searchParams.delete('sort');
+    history.replaceState(history.state, '', url);
+  });
+  if (location.protocol !== 'file:') window.addEventListener('popstate', restoreOrder);
+  restoreOrder();
+  sort.parentElement.hidden = false;
+}
 
 function showCategory() {
   const selected = buttons.find(button => encodeURIComponent(button.value) === location.hash.slice(1)) || buttons[0];

@@ -36,7 +36,7 @@ button {
 ::selection { color: var(--ink); background: #f4dbca; }
 
 /* Signature and navigation */
-.masthead, .list-heading, .article-nav {
+.masthead, .list-heading, .article-nav, .archive-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -129,14 +129,41 @@ button {
   text-wrap: pretty;
   overflow-wrap: anywhere;
 }
-.category {
+.post-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 20px;
   flex: none;
   font-size: 14px;
   white-space: nowrap;
   color: var(--category);
 }
+time { font-variant-numeric: tabular-nums; }
+.post-meta time { min-width: 6.4em; text-align: right; }
 .archive, .reading { margin: 47px auto 0; }
-.archive h1 { margin-bottom: 22px; }
+.archive-heading { margin-bottom: 22px; }
+.date-sort { position: relative; color: var(--muted); font-size: 15px; }
+.date-sort select {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 10px 19px 10px 4px;
+  font: inherit;
+  cursor: pointer;
+}
+.date-sort::after {
+  content: "";
+  position: absolute;
+  top: 43%;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
 .filters:not([hidden]) { margin-bottom: 21px; font-size: 16px; }
 .empty { color: var(--muted); margin-top: 30px; }
 main:has(.introduction:only-child) + .colophon {
@@ -161,6 +188,13 @@ main:has(.introduction:only-child) + .colophon {
   font-style: italic;
   font-weight: 400;
   color: var(--blue);
+}
+.reading article h1:has(+ .publication-date) { margin-bottom: 12px; }
+.publication-date {
+  display: block;
+  margin-bottom: 32px;
+  color: var(--muted);
+  font-size: 15px;
 }
 .prose {
   font-size: 18px;
@@ -254,16 +288,21 @@ article:has(.appendix) + .article-nav { margin-top: 0; }
   .list-heading { padding-bottom: 12px; }
   .list-heading h2 { font-size: 21px; }
   .list-heading a, .article-nav { font-size: 14px; }
-  .post-list a { gap: 15px; padding: 16px 0; }
+  .post-list a { flex-direction: column; gap: 5px; padding: 16px 0; }
   .post-title { font-size: 16.5px; line-height: 1.5; text-wrap: balance; }
-  .category { font-size: 13px; }
+  .post-meta { font-size: 13px; gap: 0; }
+  .post-meta time { min-width: 0; }
+  .post-meta time::before { content: "·"; margin: 0 .6em; }
   .colophon { font-size: 18px; margin-block: 39px 30px; }
   .archive, .reading { margin-top: 29px; }
   h1 { font-size: 29px; }
   h2 { font-size: 22px; }
-  .archive h1 { margin-bottom: 15px; }
+  .archive-heading { margin-bottom: 10px; }
+  .date-sort { font-size: 14px; }
   .filters:not([hidden]) { gap: 24px; font-size: 15px; margin-bottom: 16px; }
   .reading h1 { margin-bottom: 25px; font-size: clamp(24px, 7.5vw, 29px); letter-spacing: -.015em; }
+  .reading article h1:has(+ .publication-date) { margin-bottom: 8px; }
+  .publication-date { margin-bottom: 23px; font-size: 14px; }
   .prose { font-size: 16.5px; line-height: 2; }
   .prose pre { padding: .9em; }
   .appendix { font-size: 15px; }
@@ -276,5 +315,4 @@ article:has(.appendix) + .article-nav { margin-top: 0; }
   .intro-copy { line-height: 1.65; text-wrap: pretty; }
   .intro-copy span { display: inline; }
   .caption { bottom: -12px; }
-  .post-list a { gap: 10px; }
 }

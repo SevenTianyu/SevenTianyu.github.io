@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { publish } from '../lib/publish.mjs';
-import { titleStem, fitStem, validPostName } from '../lib/post-files.mjs';
+import { titleStem, fitStem, postDate, validPostDate, validPostName } from '../lib/post-files.mjs';
 
 const token = 'mock-session-credential';
 const sha = 'a'.repeat(40);
@@ -52,6 +52,33 @@ test('create commits one UTF-8 Markdown post to the fixed branch, with no extra 
   assert.equal(Object.hasOwn(payload, 'sha'), false);
   assert.equal(payload.content, input.content);
   assert(!calls[1].body.includes(token));
+});
+
+test('post dates use the Shanghai calendar and reject nonexistent days', () => {
+  const midnight = Date.parse('2024-02-28T16:00:00Z');
+  assert.equal(postDate(midnight - 1), '2024-02-28');
+  assert.equal(postDate(String(midnight)), '2024-02-29');
+  assert.equal(postDate(Date.parse('2024-12-31T16:00:00Z')), '2025-01-01');
+  for (const value of ['0001-01-01', '1856-02-29', '2000-02-29', '9999-12-31']) {
+    assert.equal(validPostDate(value), true);
+  }
+  for (const value of [undefined, null, 20010101, '', '0000-01-01', '1900-02-29', '2025-02-29',
+    '2001-04-31', '2025-13-01', '2025-01-00', '1-1-1', '2025-1-1', '2024-02-29T00:00:00Z']) {
+    assert.equal(validPostDate(value), false);
+  }
+});
+
+test('backdating and later edits preserve date, order and preview fields', async () => {
+  const content = encode(header.replace('published:', 'date: "1996-02-29"\ndescription: "A note"\npublished:') + body);
+  const { send, calls } = setup(missing, saved, [200, current], [200, fresh]);
+  await send({ content });
+  await send({ content, sha });
+  assert.equal(JSON.parse(calls[1].body).content, content);
+  assert.equal(JSON.parse(calls[3].body).content, content);
+  for (const value of ['"2025-02-29"', '"2000-12-32"', 'false', '"2024-02-29"\ndate: "2024-03-01"']) {
+    await rejected(send({ content: encode(header.replace('published:', 'date: ' + value + '\npublished:') + body) }), 400);
+  }
+  assert.equal(calls.length, 4);
 });
 
 test('link preview fields survive creates and edits, including partial and quoted values', async () => {

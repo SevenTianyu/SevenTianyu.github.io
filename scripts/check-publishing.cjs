@@ -22,7 +22,7 @@ const previewHeader = Object.entries(preview).map(([key, value]) => key + ': ' +
 
 async function check(browser, scenario) {
   const context = await browser.newContext({
-    offline: true, serviceWorkers: 'block', viewport: { width: 320, height: 720 }
+    offline: true, serviceWorkers: 'block', timezoneId: 'America/Los_Angeles', viewport: { width: 320, height: 720 }
   });
   const page = await context.newPage();
   const url = scenario === 'offline' ? 'https://example.test/write.html' : site + '?token';
@@ -75,11 +75,14 @@ async function check(browser, scenario) {
   });
   const field = selector => page.locator(selector);
   try {
-    await page.clock.install();
+    // 28 February in Los Angeles, already leap day on the site's calendar.
+    await page.clock.install({ time: new Date('2024-02-28T16:00:00Z') });
     await page.goto(url);
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.equal(await field('#date').inputValue(), '2024-02-29');
     if (scenario === 'offline') {
       assert(await field('#publish').isHidden() && await field('#connect').isHidden());
+      await field('#date').fill('2016-02-29');
       await field('#title').fill('Hello,   GitHub! 你好');
       assert.equal(await field('#slug').inputValue(), 'Hello_GitHub_你好');
       await field('#slug').fill('My_File.md');
@@ -107,12 +110,29 @@ async function check(browser, scenario) {
       assert.equal(file.suggestedFilename(), 'AI_与_Writing_' + 'X'.repeat(96) + '.md');
       const saved = readFileSync(await file.path());
       assert(saved.toString().includes(previewHeader));
+      assert.match(saved.toString(), /\norder: \d{13}\ndate: "2016-02-29"\ndescription:/);
       await page.reload();
       await field('#source').setInputFiles({ name: 'local.md', mimeType: 'text/markdown', buffer: saved });
       await page.waitForFunction(() => document.querySelector('#body').value === 'A draft.');
+      assert.equal(await field('#date').inputValue(), '2016-02-29');
       for (const [key, value] of Object.entries(preview)) assert.equal(await field('#' + key).inputValue(), value);
       await field('#new-post').click();
       for (const key of Object.keys(preview)) assert.equal(await field('#' + key).inputValue(), '');
+      assert.equal(await field('#date').inputValue(), '2024-02-29');
+      const order = Date.parse('2021-12-31T16:00:00Z');
+      for (const [meta, expected] of [
+        ['order: 1', '2001-04-18'],
+        ['order: ' + order, '2022-01-01'],
+        ['order: ' + order + '\ndate: 1984-06-14', '1984-06-14']
+      ]) {
+        await field('#source').setInputFiles({ name: '2001-04-18-notes.md', mimeType: 'text/markdown',
+          buffer: Buffer.from('---\n' + meta + '\n---\n\n# Title\n\nImported.') });
+        await page.waitForFunction(day => document.querySelector('#date').value === day, expected);
+      }
+      await field('#source').setInputFiles({ name: 'bad.md', mimeType: 'text/markdown',
+        buffer: Buffer.from('---\ndate: 2023-02-29\n---\n\n# Invalid') });
+      await field('#file-status').filter({ hasText: 'YYYY-MM-DD' }).waitFor();
+      assert.equal(await field('#date').inputValue(), '1984-06-14');
       return;
     }
     await field('#title').fill('Notes 月');
@@ -139,16 +159,22 @@ async function check(browser, scenario) {
       await field('#result a').first().waitFor();
       assert.equal(writes.length, 1);
       assert.match(writes[0], /Notes 月/);
+      assert.match(writes[0], /\ndate: "2024-02-29"\n/);
       assert.match(writes[0], /published: true/);
       assert.match(writes[0], /\[image-1\]: data:image\/png;base64,/);
       await page.clock.fastForward(13000);
       const link = page.getByRole('link', { name: 'View post' });
       assert.equal(await link.getAttribute('href'), 'https://seventianyu.github.io/content/notes.html');
-      await field('#body').fill('A second version.');
+      page.once('dialog', dialog => dialog.accept());
+      await field('#source').setInputFiles({ name: 'dated.md', mimeType: 'text/markdown',
+        buffer: Buffer.from("---\ndate: '1996-02-29'\norder: 7\n---\n\n# Imported\n\nA second version.") });
+      await page.waitForFunction(() => document.querySelector('#date').value === '1996-02-29');
       await field('#publish').click();
       await page.waitForFunction(() => !document.querySelector('#publish').disabled);
       assert.equal(writes.length, 2);
       assert(writes[1].includes('A second version.'));
+      assert.match(writes[1], /\ndate: "1996-02-29"\n/);
+      assert.equal(writes[1].match(/^order: \d+/m)[0], writes[0].match(/^order: \d+/m)[0]);
       await field('#disconnect').click();
       assert(await field('#connect').isVisible());
     }
@@ -228,9 +254,13 @@ async function checkLogin(browser) {
             { type: 'file', name: 'note-123.md', title: 'Published title', sha }
           ] } });
         }
-        assert.deepEqual(data, { name: 'note-123.md', sha });
-        const body = ['---', "description: '" + preview.description + "'", 'image: ' + preview.image,
-          'image_alt: ' + JSON.stringify(preview.image_alt), '---', '', '# Published title', '', 'Original body.'].join('\n');
+        const legacy = data.name === 'Other_文章.md';
+        assert.deepEqual(data, legacy ? { name: 'Other_文章.md', sha: 'd'.repeat(40) } : { name: 'note-123.md', sha });
+        const body = legacy ? '# A second post\n\nUndated.' : [
+          '---', 'order: 1711111111111', 'date: "2000-02-29"', "description: '" + preview.description + "'",
+          'image: ' + preview.image, 'image_alt: ' + JSON.stringify(preview.image_alt),
+          '---', '', '# Published title', '', 'Original body.'
+        ].join('\n');
         return route.fulfill({ body, contentType: 'text/plain; charset=utf-8',
           headers: { 'X-Post-Bytes': String(Buffer.byteLength(body)) } });
       }
@@ -261,6 +291,7 @@ async function checkLogin(browser) {
     assert.equal(await field('#token-option a').getAttribute('href'), site + '?token');
     await field('#title').fill('Notes 月');
     assert.equal(await field('#slug').inputValue(), 'Notes_月');
+    await field('#date').fill('2019-01-31');
     await field('#body').fill('An unpublished café.');
     await field('#draft').check();
     assert(await field('#publish').isDisabled());
@@ -283,6 +314,7 @@ async function checkLogin(browser) {
     assert.equal(parts[0].total, 1);
     const firstPost = Buffer.from(parts[0].content, 'base64').toString();
     assert.match(firstPost, /Notes 月[\s\S]+An unpublished café/);
+    assert.match(firstPost, /\ndate: "2019-01-31"\n/);
     assert.doesNotMatch(firstPost, /^(description|image|image_alt):/m);
     await field('#result').filter({ hasText: 'Building' }).waitFor();
     assert.equal(await page.getByRole('link', { name: 'View post' }).count(), 0);
@@ -294,12 +326,21 @@ async function checkLogin(browser) {
     assert.equal(await page.evaluate(() => document.cookie + localStorage.length + sessionStorage.length), '00');
     await field('#open-published').click();
     await field('#retry-library').click();
+    await field('#post-list label').filter({ hasText: 'A second post' }).click();
+    await field('#load-post').click();
+    await field('#library').waitFor({ state: 'hidden' });
+    assert.equal(await field('#date').inputValue(), '');
+    const undated = page.waitForEvent('download');
+    await field('main > form [type=submit]').click();
+    assert.doesNotMatch(readFileSync(await (await undated).path(), 'utf8'), /^date:/m);
+    await field('#open-published').click();
     await field('#post-list label').filter({ hasText: 'Published title' }).click();
     await field('#load-post').click();
     await field('#library').waitFor({ state: 'hidden' });
-    assert.equal(listRequests, 2);
+    assert.equal(listRequests, 3);
     assert.equal(await field('#publish').textContent(), 'Publish changes');
     assert.equal(await field('#body').inputValue(), 'Original body.');
+    assert.equal(await field('#date').inputValue(), '2000-02-29');
     for (const [key, value] of Object.entries(preview)) assert.equal(await field('#' + key).inputValue(), value);
     assert.equal(await field('#open').textContent(), 'Import .md');
     page.once('dialog', dialog => dialog.accept());
@@ -308,6 +349,7 @@ async function checkLogin(browser) {
     await page.waitForFunction(() => document.querySelector('#body').value === 'Replacement body.');
     assert.equal(await field('#title').inputValue(), 'Imported title');
     await field('#title').fill('A different title');
+    assert.equal(await field('#date').inputValue(), '2000-02-29');
     assert.equal(await field('#slug').inputValue(), 'note-123');
     assert(!(await field('#slug').isEditable()));
     assert(await field('#reset-name').isHidden());
@@ -331,6 +373,7 @@ async function checkLogin(browser) {
     assert.notEqual(parts[0].upload, parts[1].upload);
     assert.equal(parts[1].content.length, 3 * 1024 * 1024);
     const updatedPost = Buffer.from(parts[1].content + parts[2].content, 'base64').toString();
+    assert.match(updatedPost, /\norder: 1711111111111\ndate: "2000-02-29"\n/);
     assert.match(updatedPost, /The end\.\n$/);
     assert(updatedPost.includes(previewHeader));
 

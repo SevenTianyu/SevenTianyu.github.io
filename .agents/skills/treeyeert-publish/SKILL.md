@@ -1,6 +1,6 @@
 ---
 name: treeyeert-publish
-description: Prepare, preview, publish or update an article for treeyeert at SevenTianyu/SevenTianyu.github.io from a title and manuscript. Use for “用 treeyeert-publish 发文”, “发布到我的个人网站”, “给博客做分享封面”, or “更新已发布文章”. Write the summary, render a cover, supply alt text, check the writer, and verify GitHub Pages.
+description: Prepare, preview, publish, backdate or update an article for treeyeert at SevenTianyu/SevenTianyu.github.io from a title and manuscript or an existing post. Use for “用 treeyeert-publish 发文”, “发布到我的个人网站”, “给博客做分享封面”, “修改文章发布日期” or “更新已发布文章”. Write the summary, render a cover, supply alt text, check the writer, and verify GitHub Pages.
 ---
 
 # treeyeert publishing
@@ -35,6 +35,9 @@ Create a UTF-8 body file and a JSON file outside the repo. Compose these fields 
 ```
 
 - Choose Essays, Books or Tech. On edits keep the previous category and order unless the user requests a change.
+- Set the optional JSON field `"date": "YYYY-MM-DD"` when the owner supplies a publication date, including a backdate. Resolve relative dates in Asia/Shanghai. Use a valid Gregorian calendar day. A date controls display and sorting. It does not schedule a release.
+- Omit `date` for a new post to use today in Asia/Shanghai. An edit keeps its date, or infers it from a 13-digit millisecond `order` or a valid filename date prefix. Older posts without any of these stay undated. The original `order` breaks ties within a day.
+- For an explicit change to a published date, use `--update` and publish the requested correction without another approval. Keep the original filename, title, category, summary, cover, alt text and body, including trailing blank lines. Verify the diff changes only the date. For a preview or proposed change, keep it local.
 - Write a specific one or two sentence description in the article's voice, usually at most 160 characters. Explain what a reader will learn. Avoid invented claims or generic teasers.
 - Use two short lines for the cover. The second is italic. Use a brief caption or omit it. Include a `score` such as `47/64 → 64/64` only if the manuscript supports the exact comparison. Verify the denominator, units and conditions. Never recycle numbers from another post.
 - Supply plain-language `image_alt` with the words and key result visible on the image. For an existing site PNG, replace the whole `cover` object with `"image": "/assets/social/name.png"` and describe that image. Reuse the current cover on a minor edit when appropriate. Don't overwrite an old cover. Use the default brand PNG if requested or if no specific illustration is appropriate.
@@ -56,7 +59,7 @@ npm run build
 node scripts/check-post.mjs "$name"
 ```
 
-Use the project's GitHub Pages gem or Docker builder. Check desktop and phone readability, especially images and code. If a local builder is unavailable, use the offline writer and PNG validation, explain that limitation, and check the actual HTML on Pages after any authorized release. For previews, share the cover, summary and article, and stop.
+Use the project's GitHub Pages gem or Docker builder. Verify the intended day in the Markdown, article and Writing list, including the position of backdated posts. Check desktop and phone readability, especially images and code. If a local builder is unavailable, use the offline writer and PNG validation, explain that limitation, and check the actual HTML on Pages after any authorized release. For previews, share the cover, summary and article, and stop.
 
 ## Release and verify
 
@@ -65,5 +68,5 @@ For an authorized release, commit the exact Markdown, PNG and any approved artic
 1. Run `git fetch origin main` again. Confirm HEAD equals origin/main and the push URL is the intended repo. If main moved, reconcile in a fresh checkout and recheck the original. Never overwrite concurrent edits.
 2. Stage only the returned article, cover and approved assets with explicit paths. Inspect `git diff --cached --stat` and the staged changes. Exclude private drafts, unrelated files and helper inputs. Commit the reviewed changes. Push once with `git push origin HEAD:main`. Never force push. If the response is uncertain, check the remote commit and content before retrying.
 3. Follow the GitHub Actions Pages run for the exact commit, e.g. `gh api "repos/SevenTianyu/SevenTianyu.github.io/actions/runs?head_sha=$(git rev-parse HEAD)"`. Wait for `dynamic/pages/pages-build-deployment` to succeed. On a failing run inspect it, preserve the links and report what remains. Don't use another run as proof.
-4. Run `node scripts/check-post.mjs "$name" --live` to compare all 14 static sharing tags and the 1200 × 600 PNG with public Twitterbot responses. Confirm the live article body and `posts.json` entry correspond to the new version. If a cache is stale, retry the same URLs, without resubmitting the post. If there is no local build, check the same data via read-only requests.
+4. Run `node scripts/check-post.mjs "$name" --live` to compare all 14 static sharing tags and the 1200 × 600 PNG with public Twitterbot responses. Confirm the live article body, publication date, Writing list order and `posts.json` entry correspond to the new version. If a cache is stale, retry the same URLs, without resubmitting the post. If there is no local build, check the same data via read-only requests.
 5. Reply with a direct article link and cover link, the summary and any remaining issue. Distinguish successful Git commits from live Pages publication. Never claim that a social network has refreshed its cache without evidence.
