@@ -2,6 +2,14 @@
 
 [Website](https://seventianyu.github.io/) · [Write a post](https://seventianyu.github.io/write.html) · [Upload Markdown](https://github.com/SevenTianyu/SevenTianyu.github.io/upload/main/content) · [Check publication](https://github.com/SevenTianyu/SevenTianyu.github.io/actions)
 
+## Publish with Codex
+
+Use the [treeyeert-publish skill](.agents/skills/treeyeert-publish/SKILL.md) with a title and manuscript. Ask for a preview to keep the draft local, or explicitly ask to publish. For an update, include the existing link. The skill writes a summary, prepares the cover and its alternative text, and checks that the writer can reopen the Markdown. Only an authorized GitHub user can push a post.
+
+The scripts run from this repository. Use `npm ci` and a Playwright Chromium installation, or set `CHROMIUM_PATH`. A local preparation run uses `node scripts/prepare-post.mjs body.md details.json`. For an edit, append `--update Original.md`. The [skill instructions](.agents/skills/treeyeert-publish/SKILL.md) describe the input format. This step writes files locally without pushing them.
+
+After `npm run build`, run `node scripts/check-post.mjs Original.md` to verify a post with a site PNG. Add `--live` after Pages deploys to check the public article, writer index, social tags and cover with anonymous Twitterbot requests.
+
 ## Publish from the browser
 
 1. Open [the online editor](https://seventianyu.github.io/write.html). Choose **Sign in with GitHub** and follow the instructions below. Only SevenTianyu can publish.

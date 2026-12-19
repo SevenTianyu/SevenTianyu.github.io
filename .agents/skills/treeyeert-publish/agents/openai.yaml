@@ -1,0 +1,6 @@
+interface:
+  display_name: "treeyeert 发文"
+  short_description: "根据标题和原文制作摘要与分享封面，发布或更新个人网站文章并检查上线结果"
+  default_prompt: "用 $treeyeert-publish 根据我提供的标题和原文生成摘要、封面和图片说明，发布到我的个人网站，再检查文章和分享卡片。"
+policy:
+  allow_implicit_invocation: true

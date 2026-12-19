@@ -12,7 +12,7 @@
     "mountain": "node scripts/mountain.mjs",
     "test": "node scripts/writer-csp.mjs --check && node --test test/site.test.mjs",
     "writer:csp": "node scripts/writer-csp.mjs",
-    "test:publish": "node scripts/check-publishing.cjs",
+    "test:publish": "node scripts/check-publishing.cjs && node --test test/prepare-post.test.mjs",
     "social": "node scripts/social-images.cjs"
   },
   "devDependencies": {
