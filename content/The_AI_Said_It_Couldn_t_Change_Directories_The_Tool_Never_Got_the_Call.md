@@ -2,6 +2,9 @@
 title: "The AI Said It Couldn't Change Directories. The Tool Never Got the Call."
 category: Tech
 order: 1797678582321
+description: "I moved the same example from my prompt into the conversation history. Across eight tasks, the model passed 64 of 64 runs, up from 47."
+image: "/assets/social/same-text-different-roles.png"
+image_alt: "Same text. Different roles. The model passed 47/64 runs with the example in the prompt and 64/64 with it in the conversation history. 8 tasks, 64 paired runs."
 published: true
 ---
 

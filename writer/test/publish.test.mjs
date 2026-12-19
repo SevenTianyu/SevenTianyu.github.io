@@ -54,6 +54,39 @@ test('create commits one UTF-8 Markdown post to the fixed branch, with no extra 
   assert(!calls[1].body.includes(token));
 });
 
+test('link preview fields survive creates and edits, including partial and quoted values', async () => {
+  for (const preview of [
+    { description: '山坡 🌿 — “A: B” #1', image: '/assets/social/same-text-different-roles.png', image_alt: 'An "A" & a B' },
+    { image: 'assets/social/Café.jpg' },
+    { image: 'https://example.test/a.webp?width=1200&height=600' },
+    { image: 'https://example.test/cover?format=png' },
+    { description: 'A description without an image' },
+    { image_alt: 'An alternative description' }
+  ]) {
+    const lines = Object.entries(preview).map(([key, value]) => key + ': ' + JSON.stringify(value));
+    const content = encode(header.replace('published:', lines.join('\n') + '\npublished:') + body);
+    const { send, calls } = setup(missing, saved, [200, current], [200, fresh]);
+    await send({ content });
+    await send({ content, sha });
+    assert.equal(JSON.parse(calls[1].body).content, content);
+    assert.equal(JSON.parse(calls[3].body).content, content);
+  }
+});
+
+test('unsafe preview metadata fails before any GitHub request', async () => {
+  const { send, calls } = setup();
+  for (const field of [
+    'description: "text"\nlayout: other', 'description: "x"\ndescription: "y"',
+    'description: "\\npermalink: /"', 'description: "\\u0067hp_' + 'z'.repeat(36) + '"',
+    'image_alt: ["a"]', 'image_alt: null', 'image: "data:image/png;base64,QUJD"',
+    'image: "javascript:bad()"', 'image: "//example.test/a.png"', 'image: "https://user@example.test/a.png"',
+    'image: "http://example.test/a.jpeg"', 'image: "https://example.test/cover.svg"'
+  ]) {
+    await rejected(send({ content: encode(header.replace('published:', field + '\npublished:') + body) }), 400);
+  }
+  assert.equal(calls.length, 0);
+});
+
 test('filenames retain case and Unicode while collapsing punctuation and whitespace', () => {
   for (const [title, expected] of [
     [' My Title:  AI + GitHub？ ', 'My_Title_AI_GitHub'],

@@ -1,5 +1,5 @@
 import { isUtf8 } from 'node:buffer';
-import { validPostName } from './post-files.mjs';
+import { previewKeys, validPostName, validPostText, validPreviewImage } from './post-files.mjs';
 
 const directory = 'https://api.github.com/repos/SevenTianyu/SevenTianyu.github.io/contents/content/';
 const partSize = 3 * 1024 * 1024; // Base64 characters, always on a four-character boundary.
@@ -33,24 +33,34 @@ function validatePart({ intent, name, sha, content, index, total }) {
   }
 }
 
+// Match only fields emitted by the editor. Arbitrary Jekyll fields could
+// change the output path or override the site's rendering settings.
+const postHeader = new RegExp(
+  '^---\\ntitle: ([^\\n]+)\\ncategory: (?:Essays|Books|Tech)\\n(?:order: \\d{1,15}\\n)?' +
+  previewKeys.map(key => '(?:' + key + ': ([^\\n]+)\\n)?').join('') +
+  'published: true\\n---\\n'
+);
+
 function validatePost(content, token) {
   const bytes = Buffer.from(content, 'base64');
   if (!isUtf8(bytes)) fail(400, 'Expected a UTF-8 Markdown file.');
   const text = bytes.toString('utf8');
-  // Only accept the exact header the editor emits. Other Jekyll fields could
-  // change the output path or override the site's rendering settings.
-  const header = text.match(/^---\ntitle: ([^\n]+)\ncategory: (?:Essays|Books|Tech)\n(?:order: \d{1,15}\n)?published: true\n---\n/);
+  const header = text.match(postHeader);
   if (!header || /[\x00-\x08\x0b-\x1f\x7f]/.test(text) || !text.slice(header[0].length).trim()) {
     fail(400, 'Check the post fields and body, and uncheck Save as draft.');
   }
-  let title;
-  try { title = JSON.parse(header[1]); } catch { /* Reject below. */ }
-  if (typeof title !== 'string' || !title.trim() || !title.isWellFormed() ||
-      /[\x00-\x1f\x7f\u0085\u2028\u2029]/.test(title)) {
-    fail(400, 'Enter a single-line post title.');
+  const values = [text];
+  for (const [index, key] of ['title', ...previewKeys].entries()) {
+    const raw = header[index + 1];
+    if (raw === undefined) continue;
+    let value;
+    try { value = JSON.parse(raw); } catch { /* Reject below. */ }
+    if (!validPostText(value) || !value.trim()) fail(400, 'Enter single-line text for ' + key + '.');
+    if (key === 'image' && !validPreviewImage(value)) fail(400, 'Use a site image path or HTTPS image URL.');
+    values.push(value);
   }
   const secret = /(?:github_pat_|gh[pousr]_)[a-zA-Z0-9_]{20,}|-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/;
-  if (text.includes(token) || title.includes(token) || secret.test(text) || secret.test(title)) {
+  if (values.some(value => value.includes(token) || secret.test(value))) {
     fail(400, 'Remove the credential from this post before publishing.');
   }
 }

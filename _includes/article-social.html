@@ -1,0 +1,32 @@
+{%- capture headline -%}{% include title.html item=page %}{%- endcapture -%}
+{%- assign summary = page.description | strip_html | normalize_whitespace -%}
+{%- if summary == empty -%}
+  {%- comment -%}Pages keep raw Markdown in page.content, including inline image data.{%- endcomment -%}
+  {%- assign summary = page.content | markdownify | strip_html | normalize_whitespace | truncate: 160, '…' -%}
+{%- endif -%}
+{%- assign summary = summary | default: headline | escape_once -%}
+
+{%- assign cover = page.image | strip -%}
+{%- assign alt = page.image_alt | strip_html | normalize_whitespace | default: headline -%}
+{%- assign prefix = cover | slice: 0, 8 | downcase -%}
+{%- assign first_characters = cover | slice: 0, 2 -%}
+{%- if cover == empty or first_characters == '//' or cover contains ':' and prefix != 'https://' -%}
+  {%- assign cover = '/assets/social/default.png' -%}
+  {%- assign alt = 'Hello, I’m treeyeert. Essays, books, and tech. An orange trail climbs a hill drawn with blue contour lines.' -%}
+{%- endif -%}
+{%- assign cover_url = cover | absolute_url | escape -%}
+{%- assign alt = alt | escape_once -%}
+<meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{ headline }}">
+  <meta name="twitter:description" content="{{ summary }}">
+  <meta name="twitter:image" content="{{ cover_url }}">
+  <meta name="twitter:image:alt" content="{{ alt }}">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="{{ headline }}">
+  <meta property="og:description" content="{{ summary }}">
+  <meta property="og:image" content="{{ cover_url }}">
+  <meta property="og:image:alt" content="{{ alt }}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="600">
+  <meta property="og:url" content="{{ page.url | absolute_url | escape }}">
+  <meta property="og:site_name" content="{{ site.title | escape_once }}">

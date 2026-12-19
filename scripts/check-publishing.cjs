@@ -13,6 +13,12 @@ const key = 'github_pat_' + 'A'.repeat(82);
 const sha = 'a'.repeat(40);
 const commit = 'b'.repeat(40);
 const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+const preview = {
+  description: 'Notes from the hill: “Why?” #1',
+  image: '/assets/social/same-text-different-roles.png',
+  image_alt: 'A view of the "山坡" & the road'
+};
+const previewHeader = Object.entries(preview).map(([key, value]) => key + ': ' + JSON.stringify(value)).join('\n');
 
 async function check(browser, scenario) {
   const context = await browser.newContext({
@@ -87,9 +93,26 @@ async function check(browser, scenario) {
       assert.equal(await field('#title').inputValue(), long);
       await field('#title').fill('AI 与 Writing，' + 'X'.repeat(96));
       await field('#body').fill('A draft.');
+      await field('#sharing summary').click();
+      await field('#image').fill('data:image/png;base64,QUJD');
+      await field('#sharing summary').click();
+      await field('[type=submit]').first().click();
+      assert(await field('#image').isVisible());
+      assert(await field('#image').evaluate(input => !input.validity.valid));
+      for (const [key, value] of Object.entries(preview)) await field('#' + key).fill(value);
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       const download = page.waitForEvent('download');
       await field('[type=submit]').first().click();
-      assert.equal((await download).suggestedFilename(), 'AI_与_Writing_' + 'X'.repeat(96) + '.md');
+      const file = await download;
+      assert.equal(file.suggestedFilename(), 'AI_与_Writing_' + 'X'.repeat(96) + '.md');
+      const saved = readFileSync(await file.path());
+      assert(saved.toString().includes(previewHeader));
+      await page.reload();
+      await field('#source').setInputFiles({ name: 'local.md', mimeType: 'text/markdown', buffer: saved });
+      await page.waitForFunction(() => document.querySelector('#body').value === 'A draft.');
+      for (const [key, value] of Object.entries(preview)) assert.equal(await field('#' + key).inputValue(), value);
+      await field('#new-post').click();
+      for (const key of Object.keys(preview)) assert.equal(await field('#' + key).inputValue(), '');
       return;
     }
     await field('#title').fill('Notes 月');
@@ -206,7 +229,8 @@ async function checkLogin(browser) {
           ] } });
         }
         assert.deepEqual(data, { name: 'note-123.md', sha });
-        const body = '# Published title\n\nOriginal body.';
+        const body = ['---', "description: '" + preview.description + "'", 'image: ' + preview.image,
+          'image_alt: ' + JSON.stringify(preview.image_alt), '---', '', '# Published title', '', 'Original body.'].join('\n');
         return route.fulfill({ body, contentType: 'text/plain; charset=utf-8',
           headers: { 'X-Post-Bytes': String(Buffer.byteLength(body)) } });
       }
@@ -257,7 +281,9 @@ async function checkLogin(browser) {
     assert.equal(parts.length, 1);
     assert.equal(parts[0].index, 0);
     assert.equal(parts[0].total, 1);
-    assert.match(Buffer.from(parts[0].content, 'base64').toString(), /Notes 月[\s\S]+An unpublished café/);
+    const firstPost = Buffer.from(parts[0].content, 'base64').toString();
+    assert.match(firstPost, /Notes 月[\s\S]+An unpublished café/);
+    assert.doesNotMatch(firstPost, /^(description|image|image_alt):/m);
     await field('#result').filter({ hasText: 'Building' }).waitFor();
     assert.equal(await page.getByRole('link', { name: 'View post' }).count(), 0);
 
@@ -274,6 +300,7 @@ async function checkLogin(browser) {
     assert.equal(listRequests, 2);
     assert.equal(await field('#publish').textContent(), 'Publish changes');
     assert.equal(await field('#body').inputValue(), 'Original body.');
+    for (const [key, value] of Object.entries(preview)) assert.equal(await field('#' + key).inputValue(), value);
     assert.equal(await field('#open').textContent(), 'Import .md');
     page.once('dialog', dialog => dialog.accept());
     await field('#source').setInputFiles({ name: 'Different.md', mimeType: 'text/markdown',
@@ -303,7 +330,9 @@ async function checkLogin(browser) {
     assert.equal(parts[1].upload, parts[2].upload);
     assert.notEqual(parts[0].upload, parts[1].upload);
     assert.equal(parts[1].content.length, 3 * 1024 * 1024);
-    assert.match(Buffer.from(parts[1].content + parts[2].content, 'base64').toString(), /The end\.\n$/);
+    const updatedPost = Buffer.from(parts[1].content + parts[2].content, 'base64').toString();
+    assert.match(updatedPost, /The end\.\n$/);
+    assert(updatedPost.includes(previewHeader));
 
     await field('#body').evaluate(el => { el.hidden = false; });
     await field('#body').fill('Local changes to keep');

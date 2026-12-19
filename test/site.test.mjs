@@ -31,15 +31,19 @@ test('GitHub Pages renders uploaded Markdown, images, and only published posts',
     { name: 'note-1797678582321.md', title: 'An older note' },
     { name: 'a'.repeat(250) + '.md', title: '250 ASCII bytes' },
     { name: '树'.repeat(83) + '.md', title: '山坡与山顶，“慢慢走” & "words"！' },
-    { name: 'two-thoughts.md', title: 'The path looked clear. The map & compass told another story.' },
-    { name: 'long.md', title: 'What happened when I took a different route across the hill' },
-    { name: 'name.md', title: 'I took a walk with Dr. Walker through a beautiful alpine valley.' },
+    { name: 'two-thoughts.md', title: 'The path looked clear. The map & compass told another story.',
+      fields: { description: 'A "walk" & a map', image: 'assets/social/same-text-different-roles.png', image_alt: 'A map & a trail' } },
+    { name: 'long.md', title: 'What happened when I took a different route across the hill',
+      fields: { image: 'https://cdn.example.org/card.png?w=1200&h=600' } },
+    { name: 'name.md', title: 'I took a walk with Dr. Walker through a beautiful alpine valley.',
+      fields: { description: '  ', image: 'http://example.org/unsafe.png' } },
     { name: 'Upper_Case.md', title: 'Case & punctuation: “one”, two…' }
   ];
   for (const [i, post] of extra.entries()) {
-    upload(post.name, `---\ntitle: ${JSON.stringify(post.title)}\ncategory: Books\norder: ${i + 5}\n---\nPrivate metadata must stay out of the index.\n`);
+    const fields = Object.entries(post.fields ?? {}).map(([k, v]) => k + ': ' + JSON.stringify(v) + '\n').join('');
+    upload(post.name, `---\ntitle: ${JSON.stringify(post.title)}\ncategory: Books\norder: ${i + 5}\n${fields}---\nA **walk** with [a map](https://example.org/).\n`);
   }
-  upload('2024-01-02-walk.md', '# 山坡 & a book, "one" and an author’s note.\n\nSome text.\n');
+  upload('2024-01-02-walk.md', '# 山坡 & a book, "one" and an author’s note.\n\n' + 'Some text. '.repeat(30));
 
   build();
 
@@ -67,6 +71,46 @@ test('GitHub Pages renders uploaded Markdown, images, and only published posts',
   const plain = read('content/plain.html');
   assert.match(plain, /Content-Security-Policy" content="script-src 'none'/);
   assert.match(plain, /<h1>\s*Plain upload\s*<\/h1>/);
+  // Inspect the bot-visible source, without executing scripts.
+  function socialTags(html) {
+    const head = html.split('</head>')[0];
+    const entries = [...head.matchAll(/<meta (?:name="(twitter:[^"]+)"|property="(og:[^"]+)") content="([^"]*)">/g)]
+      .map(([, twitter, og, value]) => [twitter || og, value]);
+    const tags = Object.fromEntries(entries);
+    assert.equal(Object.keys(tags).length, entries.length, 'no duplicate tags');
+    return tags;
+  }
+  const site = 'https://seventianyu.github.io';
+  const image = site + '/assets/social/same-text-different-roles.png';
+  const title = 'The path looked clear. The map &amp; compass told another story.';
+  const summary = 'A &quot;walk&quot; &amp; a map';
+  assert.deepEqual(socialTags(paired), {
+    'twitter:card': 'summary_large_image', 'twitter:title': title, 'twitter:description': summary,
+    'twitter:image': image, 'twitter:image:alt': 'A map &amp; a trail',
+    'og:type': 'article', 'og:title': title, 'og:description': summary,
+    'og:image': image, 'og:image:alt': 'A map &amp; a trail', 'og:image:width': '1200', 'og:image:height': '600',
+    'og:url': site + '/content/two-thoughts.html', 'og:site_name': 'treeyeert'
+  });
+  const cdn = socialTags(read('content/long.html'));
+  assert.equal(cdn['og:image'], 'https://cdn.example.org/card.png?w=1200&amp;h=600');
+  assert.equal(cdn['twitter:image:alt'], cdn['og:title']);
+  for (const html of [plain, read('content/name.html')]) {
+    const tags = socialTags(html);
+    assert.equal(tags['og:image'], site + '/assets/social/default.png');
+    assert.equal(tags['twitter:description'], html === plain ? 'Plain upload' : 'A walk with a map.');
+    assert.ok(tags['twitter:image:alt']);
+  }
+  assert.deepEqual(socialTags(read('index.html')), {});
+  assert.deepEqual(socialTags(read('about.html')), {});
+  const excerpt = socialTags(read('content/2024-01-02-walk.html'))['og:description'];
+  assert.equal(excerpt, 'Some text. '.repeat(30).slice(0, 159) + '…');
+  if (existsSync(join(cwd, 'dist/content/draft.html'))) assert.deepEqual(socialTags(read('content/draft.html')), {});
+  for (const name of ['default', 'same-text-different-roles']) {
+    const bytes = readFileSync(join(cwd, 'dist/assets/social', name + '.png'));
+    assert.equal(bytes.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+    assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [1200, 600]);
+    assert.ok(bytes.length < 5 * 1024 * 1024);
+  }
   assert.match(plain, /href="\.\.\/assets\/style\.css"/);
   assert.match(plain, /href="\.\.\/writing\.html"/);
   assert.match(plain, /<img [^>]*src="dot\.png"/);

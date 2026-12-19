@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'sha256-nG5HghwcABNjZfi+9pN3+NwHMXN9F2XeOt86jLnFae0='; style-src 'unsafe-inline'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'sha256-lmuikh20JQWNvniIE0bY/IGqfMWSJdX6Hgur9tYBTpk='; style-src 'unsafe-inline'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow">
   <title>Write a post · treeyeert</title>
@@ -90,6 +90,10 @@
     figure { margin: 10px 0 6px; color: #576274; font-size: 13px; text-align: center; }
     figure img { display: block; width: 84px; height: 64px; object-fit: contain; background: #f1f0e9; }
     #image-status { color: #bd4829; overflow-wrap: anywhere; }
+    #sharing { margin: 0 0 16px; }
+    #sharing summary { cursor: pointer; color: #254575; padding: 7px 0; }
+    #sharing small { display: inline; margin-left: 8px; }
+    #sharing label { display: block; margin-top: 12px; }
     .filename { display: flex; align-items: baseline; gap: 6px; }
     #slug:read-only { color: #576274; }
     .file-label { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
@@ -189,6 +193,18 @@
         <div id="previews"></div>
         <p id="alt-help" hidden>Describe each image in the first pair of brackets. Delete the whole line to remove the image.</p>
       </div>
+      <details id="sharing">
+        <summary>Link preview <small>Optional</small></summary>
+        <p>Leave these blank to use an excerpt and the site’s default image.</p>
+        <label for="description">Description</label>
+        <input type="text" id="description" placeholder="A short summary of the post">
+        <label for="image">Image path or URL</label>
+        <input type="text" id="image" placeholder="/assets/social/same-text-different-roles.png"
+          aria-describedby="preview-help" autocapitalize="none" spellcheck="false">
+        <p id="preview-help">Use an existing image on the site or a public HTTPS URL. A 1200 × 600 PNG, JPG or WebP works well.</p>
+        <label for="image_alt">Image alt text</label>
+        <input type="text" id="image_alt" placeholder="Describe the image for screen readers">
+      </details>
       <div class="file-label">
         <label for="slug">File name</label>
         <button type="button" id="reset-name" hidden>Use title</button>
@@ -270,6 +286,28 @@
     const nameBytes = new TextEncoder();
     const maxStemBytes = 255 - '.html'.length;
     const reservedName = /^(?:index|readme|about|writing)$/i;
+
+    const previewKeys = ['description', 'image', 'image_alt'];
+
+    // The editor and the server accept the same single-line front matter.
+    function validPostText(value) {
+      return typeof value === 'string' && !/[\x00-\x1f\x7f-\x9f\u2028\u2029\ud800-\udfff]/u.test(value);
+    }
+
+    function validPreviewImage(value) {
+      if (!validPostText(value) || /[\s\\<>"\u0060]/.test(value) || value.startsWith('//')) return false;
+      const https = /^https:\/\/[^/]/i.test(value);
+      if (!https && /^[a-z][a-z0-9+.-]*:/i.test(value)) return false;
+      try {
+        const url = new URL(value, 'https://seventianyu.github.io/');
+        if (url.username || url.password || url.protocol !== 'https:') return false;
+        // Image CDNs may use extensionless HTTPS URLs.
+        return /\.(?:png|jpe?g|webp)$/i.test(url.pathname) ||
+          (https && !url.pathname.split('/').at(-1).includes('.'));
+      } catch {
+        return false;
+      }
+    }
 
     function validPostName(name) {
       if (typeof name !== 'string' || !name.endsWith('.md')) return false;
@@ -404,6 +442,12 @@
       syncName();
       category.value = meta.category || 'Essays';
       draft.checked = meta.published === 'false';
+      // Importing a new body into an existing post keeps unspecified preview fields.
+      for (const key of previewKeys) {
+        if (!replacing || Object.hasOwn(meta, key)) byId(key).value = meta[key] ?? '';
+        byId(key).setCustomValidity('');
+      }
+      byId('sharing').open = false;
       images.clear();
       sequence = 0;
       for (const [id, data] of photos) registerImage(id, data);
@@ -443,13 +487,15 @@
         const header = content.match(/^--- *\n([\s\S]*?)\n--- *(?:\n|$)/);
         if (!header) throw new Error();
         for (const line of header[1].split('\n').filter(line => line.trim())) {
-          const field = line.match(/^(title|category|order|published):\s*(.+?)\s*$/);
+          const field = line.match(/^(title|category|order|description|image|image_alt|published):\s*(.*?)\s*$/);
           if (!field || Object.hasOwn(meta, field[1])) throw new Error();
           const [, key, value] = field;
+          if (!value && !previewKeys.includes(key)) throw new Error();
           if (value.startsWith('"')) meta[key] = JSON.parse(value);
           else if (/^'(?:[^']|'')*'$/.test(value)) meta[key] = value.slice(1, -1).replaceAll("''", "'");
           else if (/^[|>'\[\{#&*!]/.test(value) || /\s#/.test(value)) throw new Error();
           else meta[key] = value;
+          if (!validPostText(meta[key])) throw new Error();
         }
         if (meta.category && !['Tech','Essays','Books'].includes(meta.category)) throw new Error();
         if (meta.order && !/^\d{1,15}$/.test(meta.order)) throw new Error();
@@ -617,9 +663,22 @@
     function markdown() {
       if (saving || body.readOnly) return;
       syncName();
-      title.setCustomValidity(title.value.trim() ? '' : 'Enter a title.');
+      title.setCustomValidity(title.value.trim() && validPostText(title.value) ? '' : 'Enter a single-line title.');
       body.setCustomValidity(body.value.trim() ? '' : 'Write the body of your post.');
       slug.setCustomValidity(title.value.trim() && !validPostName(filename()) ? 'Enter a file name.' : '');
+      const preview = [];
+      for (const key of previewKeys) {
+        const field = byId(key);
+        const value = field.value.trim();
+        field.setCustomValidity('');
+        if (!value) continue;
+        if (!validPostText(value)) field.setCustomValidity('Use a single line of text.');
+        if (key === 'image' && !validPreviewImage(value)) {
+          field.setCustomValidity('Use a site image path or HTTPS image URL.');
+        }
+        if (!field.validity.valid) byId('sharing').open = true;
+        preview.push(key + ': ' + JSON.stringify(value));
+      }
       if (!form.reportValidity()) return;
       const definitions = usedImages().map(([id, image]) => '[' + id + ']: ' + image.data);
       const text = definitions.length ? body.value.trimEnd() + '\n\n' + definitions.join('\n') : body.value;
@@ -628,6 +687,7 @@
         'title: ' + JSON.stringify(title.value.trim()),
         'category: ' + category.value,
         ...(order ? ['order: ' + order] : []),
+        ...preview,
         'published: ' + !draft.checked,
         '---', '', text, ''
       ].join('\n');

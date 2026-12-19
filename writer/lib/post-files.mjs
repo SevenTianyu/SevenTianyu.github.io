@@ -3,6 +3,28 @@ const nameBytes = new TextEncoder();
 const maxStemBytes = 255 - '.html'.length;
 const reservedName = /^(?:index|readme|about|writing)$/i;
 
+export const previewKeys = ['description', 'image', 'image_alt'];
+
+// The editor and the server accept the same single-line front matter.
+export function validPostText(value) {
+  return typeof value === 'string' && !/[\x00-\x1f\x7f-\x9f\u2028\u2029\ud800-\udfff]/u.test(value);
+}
+
+export function validPreviewImage(value) {
+  if (!validPostText(value) || /[\s\\<>"\u0060]/.test(value) || value.startsWith('//')) return false;
+  const https = /^https:\/\/[^/]/i.test(value);
+  if (!https && /^[a-z][a-z0-9+.-]*:/i.test(value)) return false;
+  try {
+    const url = new URL(value, 'https://seventianyu.github.io/');
+    if (url.username || url.password || url.protocol !== 'https:') return false;
+    // Image CDNs may use extensionless HTTPS URLs.
+    return /\.(?:png|jpe?g|webp)$/i.test(url.pathname) ||
+      (https && !url.pathname.split('/').at(-1).includes('.'));
+  } catch {
+    return false;
+  }
+}
+
 export function validPostName(name) {
   if (typeof name !== 'string' || !name.endsWith('.md')) return false;
   const stem = name.slice(0, -3);

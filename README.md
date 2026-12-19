@@ -70,6 +70,24 @@ published: true
 
 The editor embeds image data at the end of the file. Leave the reference definitions intact when editing. For technical posts, use `## Experiment appendix` on its own line to fold everything after it into a disclosure section.
 
+## Link previews
+
+Each article has a large Twitter/X card and Open Graph metadata in its HTML head. The title and URL follow the post automatically. Only the shared link uses the cover, so it does not appear above the article.
+
+In the editor, expand **Link preview** to fill in any of the optional fields. In Markdown, keep each value on one line inside the existing front matter. For example, the current article uses these fields.
+
+```yaml
+description: "I moved the same example from my prompt into the conversation history. Across eight tasks, the model passed 64 of 64 runs, up from 47."
+image: "/assets/social/same-text-different-roles.png"
+image_alt: "Same text. Different roles. The model passed 47/64 runs with the example in the prompt and 64/64 with it in the conversation history. 8 tasks, 64 paired runs."
+```
+
+- Leave `description` blank to use the opening text, up to 160 characters. If there is no text, the title fills in.
+- Leave `image` blank to use the [brand cover](assets/social/default.png). For a custom cover, upload a **1200 × 600** PNG, JPEG or WebP to [assets/social/](https://github.com/SevenTianyu/SevenTianyu.github.io/upload/main/assets/social), then use its path from the site root. A public HTTPS image URL also works. The editor saves this address. Images pasted in the body stay embedded in the Markdown and cannot serve as a social cover.
+- Use `image_alt` to describe a custom cover. The title is the fallback. When replacing an image, use a new filename to help social networks refresh their cached copy.
+
+Both PNGs are ready to publish. To redraw them after a design change, run `npm ci`, `npx playwright install chromium`, then `npm run social`. The generator renders the existing logo and contour SVGs locally with Libre Baskerville. Readers and social crawlers need no font downloads or JavaScript.
+
 ## Images
 
 - For a few images, use the editor and upload one file. It accepts PNG, JPEG and WebP, resizes images to a maximum of 1,800 pixels on the long side and re-encodes them locally. Small PNGs stay lossless. Photos typically become WebP.
@@ -83,7 +101,7 @@ An exported project includes `dist/index.html`. Unzip the whole folder and open 
 
 GitHub Pages uses the built-in Jekyll build from the root of `main`. No custom workflow or local build is needed to publish. Settings live in `_config.yml`, page templates in `_layouts/` and `_includes/`, styles in `assets/style.css`. Run `npm run mountain` after editing the contour coordinates.
 
-The offline editor supports writing, downloading and opening files. Publishing is available only in the top-level online editor. After editing the inline JavaScript, run `npm run writer:csp` to update its Content Security Policy hash. To run the optional browser tests, install Playwright locally with `npm install --no-save playwright`, run `npx playwright install chromium`, then `npm run test:publish`. The tests use synthetic credentials and simulated GitHub responses in an offline browser. Set `CHROMIUM_PATH` to use an existing Chromium executable.
+The offline editor supports writing, downloading and opening files. Publishing is available only in the top-level online editor. After editing the inline JavaScript, run `npm run writer:csp` to update its Content Security Policy hash. To run the optional browser tests, run `npm ci`, `npx playwright install chromium`, then `npm run test:publish`. The tests use synthetic credentials and simulated GitHub responses in an offline browser. Set `CHROMIUM_PATH` to use an existing Chromium executable for tests and cover generation.
 
 ## Maintaining the sign-in service
 
