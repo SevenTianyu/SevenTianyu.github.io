@@ -8,7 +8,9 @@
 2. Click **Download .md**. The file includes the images. The editor runs entirely in your browser and doesn’t save a copy when you close the tab.
 3. Open **Upload Markdown** and drop the file into `content/`. Choose **Commit changes** on `main`. GitHub Pages builds and publishes automatically. The homepage shows the latest four posts. Writing lists them all.
 
-To revise a post, open its file under [content](content/) on GitHub and click the pencil. Keeping the filename preserves shared links. Keep private drafts off GitHub. Even a file marked `published: false` is visible in the public repository and its history.
+To revise a post, choose **Open .md** in the editor. It accepts plain Markdown and its own downloads, including embedded images. Edit, download and upload again with the **same filename** to preserve shared links. Check that your browser did not append a number to the name. For small text changes you can also open the file under [content](content/) on GitHub and click the pencil.
+
+Keep private drafts off GitHub. Even a file marked `published: false` is visible in the public repository and its history. To publish a local draft, open it in the editor, uncheck **Save as draft**, and download it again.
 
 ## Bring your own Markdown
 

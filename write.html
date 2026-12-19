@@ -44,7 +44,10 @@
     }
     #body { margin-bottom: 0; }
     .images { margin-bottom: 18px; }
-    .images button { text-decoration: underline; text-underline-offset: 4px; }
+    .images button, #open { text-decoration: underline; text-underline-offset: 4px; }
+    .heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 18px; }
+    #file-status { color: #bd4829; overflow-wrap: anywhere; }
+    #file-status:empty { margin: 0; }
     .images p { margin: 0; }
     #previews { display: flex; flex-wrap: wrap; gap: 12px; }
     figure { margin: 10px 0 6px; color: #576274; font-size: 13px; text-align: center; }
@@ -71,8 +74,13 @@
 </head>
 <body>
   <main>
-    <h1>Write a post</h1>
-    <p>Text and images stay on your device. Download your post before closing this page. Reopen it to start a new post.</p>
+    <div class="heading">
+      <h1>Write a post</h1>
+      <button id="open" type="button">Open .md</button>
+      <input hidden id="source" type="file" accept=".md,text/markdown">
+    </div>
+    <p>Start here or open a saved Markdown file. Text and images stay on your device. Download your post before closing this page.</p>
+    <p id="file-status" role="status"></p>
     <form autocomplete="off" novalidate>
       <label for="title">Title</label>
       <input type="text" id="title" placeholder="Post title" required>
@@ -98,7 +106,7 @@
         <span>.md</span>
       </div>
       <label><input type="checkbox" id="draft">Save as draft</label>
-      <p>Drafts stay off the site but remain visible in a public repository. Keep private drafts on your device. To publish a saved draft, change <code>published: false</code> to <code>published: true</code> in the file.</p>
+      <p>Drafts stay off the site but remain visible in a public repository. Keep private drafts on your device. Uncheck this box before publishing.</p>
       <div class="actions">
         <button type="submit">Download .md</button>
         <button type="button" id="copy">Copy Markdown</button>
@@ -113,7 +121,8 @@
     const { title, body, slug, draft, category } = form.elements;
     const statusLine = document.getElementById('status');
     const manual = document.getElementById('manual');
-    const order = Date.now();
+    let order = Date.now();
+    let unsaved = false;
     const reserved = ['index', 'about', 'writing', 'readme'];
     slug.placeholder = 'note-' + order;
 
@@ -123,6 +132,92 @@
     const altHelp = document.getElementById('alt-help');
     const images = new Map();
     let sequence = 0;
+    const source = document.getElementById('source');
+    const openButton = document.getElementById('open');
+    const fileStatus = document.getElementById('file-status');
+
+    function registerImage(id, data) {
+      const figure = document.createElement('figure');
+      const img = new Image();
+      img.alt = '';
+      img.src = data;
+      const caption = document.createElement('figcaption');
+      caption.textContent = id;
+      figure.append(img, caption);
+      images.set(id, { data, figure });
+    }
+
+    // Recognize this editor's header. Leave unfamiliar YAML untouched on disk.
+    function parseFile(text) {
+      let content = text.replace(/\r\n?/g, '\n');
+      const meta = {};
+      if (/^--- *\n/.test(content)) {
+        const header = content.match(/^--- *\n([\s\S]*?)\n--- *(?:\n|$)/);
+        if (!header) throw new Error();
+        for (const line of header[1].split('\n').filter(line => line.trim())) {
+          const field = line.match(/^(title|category|order|published):\s*(.+?)\s*$/);
+          if (!field || Object.hasOwn(meta, field[1])) throw new Error();
+          const [, key, value] = field;
+          if (value.startsWith('"')) meta[key] = JSON.parse(value);
+          else if (/^'(?:[^']|'')*'$/.test(value)) meta[key] = value.slice(1, -1).replaceAll("''", "'");
+          else if (/^[|>'\[\{#&*!]/.test(value) || /\s#/.test(value)) throw new Error();
+          else meta[key] = value;
+        }
+        if (meta.category && !['Tech','Essays','Books'].includes(meta.category)) throw new Error();
+        if (meta.order && !/^\d{1,15}$/.test(meta.order)) throw new Error();
+        if (meta.published && !['true','false'].includes(meta.published)) throw new Error();
+        content = content.slice(header[0].length).replace(/^\n/, '');
+      }
+      if (!meta.title) {
+        const heading = content.match(/^\s*# +([^\n]+)(?:\n\n?|$)/);
+        if (heading) {
+          meta.title = heading[1].trim();
+          content = content.slice(heading[0].length);
+        }
+      }
+      const lines = content.trimEnd().split('\n');
+      const photos = new Map();
+      while (lines.length) {
+        const ref = lines.at(-1).match(/^\[(image-\d+)\]: (data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*)$/);
+        if (!ref) break;
+        if (photos.has(ref[1])) throw new Error();
+        photos.set(ref[1], ref[2]);
+        lines.pop();
+      }
+      return { meta, content: lines.join('\n').trimEnd(), photos: [...photos].reverse() };
+    }
+
+    openButton.addEventListener('click', () => source.click());
+    source.addEventListener('change', async () => {
+      const file = source.files[0];
+      source.value = '';
+      if (!file || body.readOnly) return;
+      let post;
+      try {
+        post = parseFile(new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()));
+      } catch {
+        fileStatus.textContent = 'Could not open this file. Use a plain UTF-8 Markdown file or a download from this editor. You can upload custom front matter directly to GitHub.';
+        return;
+      }
+      if (body.readOnly || (unsaved && !confirm('Replace your unsaved changes with this file?'))) return;
+      const { meta, content, photos } = post;
+      order = meta.order || null;
+      title.value = meta.title || '';
+      body.value = content;
+      slug.value = file.name.replace(/\.md$/i, '');
+      category.value = meta.category || 'Essays';
+      draft.checked = meta.published === 'false';
+      images.clear();
+      sequence = 0;
+      for (const [id, data] of photos) registerImage(id, data);
+      updatePreviews();
+      unsaved = false;
+      fileStatus.textContent = imageStatus.textContent = statusLine.textContent = '';
+      manual.hidden = true;
+      manual.value = '';
+      body.focus();
+      body.setSelectionRange(body.value.length, body.value.length);
+    });
 
     async function encodeImage(file) {
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
@@ -166,6 +261,7 @@
       const start = body.selectionStart;
       const end = body.selectionEnd;
       body.readOnly = true;
+      openButton.disabled = true;
       const buttons = form.querySelectorAll('button');
       buttons.forEach(button => button.disabled = true);
       imageStatus.textContent = 'Preparing images…';
@@ -175,21 +271,15 @@
         try {
           const data = await encodeImage(file);
           let id;
-          do { id = 'image-' + ++sequence; } while (body.value.toLowerCase().includes('[' + id + ']'));
-          const figure = document.createElement('figure');
-          const img = new Image();
-          img.alt = '';
-          img.src = data;
-          const caption = document.createElement('figcaption');
-          caption.textContent = id;
-          figure.append(img, caption);
-          images.set(id, { data, figure });
+          do { id = 'image-' + ++sequence; } while (images.has(id) || body.value.toLowerCase().includes('[' + id + ']'));
+          registerImage(id, data);
           lines.push('![Image ' + sequence + '][' + id + ']');
         } catch {
           failed.push(file.name);
         }
       }
       body.readOnly = false;
+      openButton.disabled = false;
       buttons.forEach(button => button.disabled = false);
       imageStatus.textContent = failed.length
         ? 'Could not add ' + failed.join(', ') + '. Try a JPEG, PNG or WebP image.' : '';
@@ -224,7 +314,7 @@
       title.setCustomValidity(title.value.trim() ? '' : 'Enter a title.');
       body.setCustomValidity(body.value.trim() ? '' : 'Write the body of your post.');
       slug.setCustomValidity('');
-      if (name && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name)) {
+      if (name && (name.length > 80 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name))) {
         slug.setCustomValidity('Use lowercase letters or numbers with single hyphens between words. Leave off .md.');
       } else if (reserved.includes(name)) {
         slug.setCustomValidity('This file name is already in use. Choose another.');
@@ -236,13 +326,14 @@
         '---',
         'title: ' + JSON.stringify(title.value.trim()),
         'category: ' + category.value,
-        'order: ' + order,
+        ...(order ? ['order: ' + order] : []),
         'published: ' + !draft.checked,
         '---', '', text, ''
       ].join('\n');
     }
 
     form.addEventListener('input', (event) => {
+      unsaved = true;
       event.target.setCustomValidity('');
       statusLine.textContent = '';
       manual.hidden = true;
@@ -255,6 +346,7 @@
       link.href = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
       link.download = filename();
       link.click();
+      unsaved = false;
       setTimeout(() => URL.revokeObjectURL(link.href), 30000);
       statusLine.textContent = 'Check your downloads for ' + link.download;
     });
