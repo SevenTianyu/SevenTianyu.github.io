@@ -30,7 +30,7 @@ function setup(...responses) {
     if (!response) throw new Error(token);
     return Response.json(response[1], { status: response[0] });
   }
-  const send = (fields = {}, options = {}) => publish({ ...input, ...fields }, {
+  const send = (fields = {}, options = {}) => publish({ ...input, intent: fields.sha ? 'update' : 'create', ...fields }, {
     token, store, sessionId: 'one', fetcher, ...options
   });
   return { send, calls, data };
@@ -94,6 +94,17 @@ test('update requires the exact file version, including at the final write', asy
   }
   await rejected(setup([200, current], [409, {}]).send({ sha }), 409);
   await rejected(setup(missing, [422, {}]).send(), 409);
+});
+
+test('no implied creation for an edit missing its version, or for legacy requests with no intent', async () => {
+  const { send, calls, data } = setup(missing, saved);
+  for (const fields of [
+    { intent: 'update' }, { intent: 'update', sha: null }, { intent: undefined },
+    { intent: 'create', sha }, { intent: 'rename', sha }
+  ]) await rejected(send(fields), 400);
+  assert.equal(calls.length + data.size, 0);
+  await rejected(send({ intent: 'update', sha, name: 'renamed.md' }), 409);
+  assert.deepEqual(calls.map(r => r.method), ['GET']);
 });
 
 test('reject missing credentials, invalid file names and unsafe chunk envelopes before storage or GitHub', async () => {

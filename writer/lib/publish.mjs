@@ -13,8 +13,12 @@ function fail(status, message) {
   throw Object.assign(new PublishError(message), { status });
 }
 
-function validatePart({ name, sha, content, index, total }) {
-  if (!validPostName(name) || (sha != null && !validSha(sha))) {
+function validatePart({ intent, name, sha, content, index, total }) {
+  // An edit without its base version must never fall through to a new commit.
+  if (intent !== 'create' && intent !== 'update') {
+    fail(400, 'Download your draft, then refresh the editor before publishing.');
+  }
+  if (!validPostName(name) || (intent === 'update' ? !validSha(sha) : sha !== undefined)) {
     fail(400, 'Invalid post name or version.');
   }
   if (typeof content !== 'string' || !content.length || content.length > partSize ||
@@ -58,7 +62,7 @@ async function assemble(input, store, sessionId) {
   try {
     validatePart(input);
     if (total === 1) return content;
-    const prefix = JSON.stringify([name, sha ?? null, total]) + '\n';
+    const prefix = JSON.stringify([input.intent, name, sha ?? null, total]) + '\n';
     if (!last) {
       await store.set(key(index), prefix + content);
       return null;

@@ -146,6 +146,7 @@ async function checkLogin(browser) {
   const errors = [];
   const parts = [];
   let listRequests = 0;
+  let deletions = 0;
   const page = await context.newPage();
   page.on('pageerror', error => errors.push(error));
   const field = selector => page.locator(selector);
@@ -195,9 +196,15 @@ async function checkLogin(browser) {
         return route.fulfill({ body, contentType: 'text/plain; charset=utf-8',
           headers: { 'X-Post-Bytes': String(Buffer.byteLength(body)) } });
       }
+      if (pathname === '/api/delete-post') {
+        assert.deepEqual(data, { name: 'note-123.md', sha, confirm: true });
+        deletions++;
+        return route.fulfill({ json: { commit: { sha: commit } } });
+      }
       assert.equal(pathname, '/api/posts');
       if (expired) return route.fulfill({ status: 401, json: { error: 'Expired' } });
       assert.equal(data.name, parts.length ? 'note-123.md' : 'Notes_月.md');
+      assert.equal(data.intent, parts.length ? 'update' : 'create');
       assert.match(data.upload, /^[0-9a-f]{32}$/);
       assert.equal(data.sha, parts.length ? sha : undefined);
       parts.push(data);
@@ -248,11 +255,21 @@ async function checkLogin(browser) {
     assert.equal(listRequests, 2);
     assert.equal(await field('#publish').textContent(), 'Publish changes');
     assert.equal(await field('#body').inputValue(), 'Original body.');
+    assert.equal(await field('#open').textContent(), 'Import .md');
+    page.once('dialog', dialog => dialog.accept());
+    await field('#source').setInputFiles({ name: 'Different.md', mimeType: 'text/markdown',
+      buffer: Buffer.from('# Imported title\n\nReplacement body.') });
+    await page.waitForFunction(() => document.querySelector('#body').value === 'Replacement body.');
+    assert.equal(await field('#title').inputValue(), 'Imported title');
     await field('#title').fill('A different title');
     assert.equal(await field('#slug').inputValue(), 'note-123');
-    await field('#slug').fill('Other_copy');
-    assert.equal(await field('#publish').textContent(), 'Publish');
-    await field('#reset-name').click();
+    assert(!(await field('#slug').isEditable()));
+    assert(await field('#reset-name').isHidden());
+    // Even an autofill or scripted input event cannot turn an edit into a create.
+    await field('#slug').evaluate(el => {
+      el.value = 'Other_copy';
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
     assert.equal(await field('#slug').inputValue(), 'note-123');
     assert.equal(await field('#publish').textContent(), 'Publish changes');
     await field('#body').evaluate(el => {
@@ -268,6 +285,40 @@ async function checkLogin(browser) {
     assert.notEqual(parts[0].upload, parts[1].upload);
     assert.equal(parts[1].content.length, 3 * 1024 * 1024);
     assert.match(Buffer.from(parts[1].content + parts[2].content, 'base64').toString(), /The end\.\n$/);
+
+    await field('#body').evaluate(el => { el.hidden = false; });
+    await field('#body').fill('Local changes to keep');
+    await field('#open-published').click();
+    await field('#post-list input[value="note-123.md"]').check();
+    await field('#delete-post').click();
+    assert.equal(await field('#delete-file').textContent(), 'note-123.md');
+    assert.equal(await field('#delete-title').textContent(), 'A different title');
+    await field('#cancel-delete').click();
+    assert.equal(deletions, 0);
+    await field('#delete-post').click();
+    await field('#confirm-delete').click();
+    await field('#library-status a').waitFor();
+    assert.equal(deletions, 1);
+    assert.equal(await field('#post-list input').count(), 1);
+    assert(await field('#delete-post').isDisabled());
+    await field('#cancel-library').click();
+    assert.equal(await field('#body').inputValue(), 'Local changes to keep');
+    assert(await field('#draft').isChecked());
+    assert(await field('#publish').isDisabled());
+    assert(await field('#slug').isEditable());
+    assert.equal(parts.length, 3);
+
+    page.once('dialog', dialog => dialog.accept());
+    await field('#source').setInputFiles({ name: 'note-123.md', mimeType: 'text/markdown',
+      buffer: Buffer.from('# Imported title\n\nLocal draft.') });
+    await page.waitForFunction(() => document.querySelector('#body').value === 'Local draft.');
+    assert.equal(await field('#publish').textContent(), 'Publish as new');
+    page.once('dialog', dialog => dialog.dismiss());
+    await field('#publish').click();
+    assert.equal(parts.length, 3);
+    await field('#new-post').click();
+    assert.equal(await field('#body').inputValue(), '');
+    assert.equal(await field('#publish').textContent(), 'Publish');
 
     await field('#disconnect').click();
     await signedOut();

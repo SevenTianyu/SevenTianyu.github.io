@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'sha256-aTD6ifsbyzVqX2ybFKcYOUBtoana2kXmUEHyuWChAM4='; style-src 'unsafe-inline'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'sha256-eUbBL/aZFJDh5aP371IxB82m970QFdDJQTNJ3IW+ARY='; style-src 'unsafe-inline'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow">
   <title>Write a post · treeyeert</title>
@@ -59,6 +59,7 @@
     figure img { display: block; width: 84px; height: 64px; object-fit: contain; background: #f1f0e9; }
     #image-status { color: #bd4829; overflow-wrap: anywhere; }
     .filename { display: flex; align-items: baseline; gap: 6px; }
+    #slug:read-only { color: #576274; }
     .file-label { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
     #reset-name { font-size: 14px; min-height: 0; text-decoration: underline; text-underline-offset: 4px; }
     #name-help { margin-bottom: 18px; }
@@ -87,6 +88,13 @@
     #post-list label:has(:checked) { background: #eff2f6; color: #254575; }
     #post-list input { flex: none; margin: 3px 0 0; }
     #post-list small { display: block; margin: 4px 0 0; font-size: 13px; }
+    #delete-post { margin-left: auto; color: #a23d23; }
+    #delete-dialog { overflow-wrap: anywhere; }
+    #delete-title { font-size: 17px; font-weight: 500; color: #202c3c; }
+    #delete-file { margin: 2px 0 16px; font-size: 14px; }
+    #delete-status:empty { display: none; }
+    #confirm-delete { background: #a23d23; }
+    #confirm-delete:hover { background: #842b16; }
     @media (max-width: 480px) {
       body { padding-inline: 18px; }
       fieldset { column-gap: 16px; }
@@ -178,12 +186,24 @@
     </dialog>
     <dialog id="library" aria-labelledby="library-title">
       <h2 id="library-title">Open published post</h2>
-      <fieldset id="post-list" aria-label="Choose a post to edit"></fieldset>
+      <fieldset id="post-list" aria-label="Choose a published post"></fieldset>
       <p id="library-status" role="status"></p>
       <div class="actions">
         <button class="primary" type="button" id="load-post" disabled>Edit post</button>
         <button class="primary" type="button" id="retry-library" hidden>Retry</button>
         <button type="button" id="cancel-library">Cancel</button>
+        <button type="button" id="delete-post" hidden>Delete…</button>
+      </div>
+    </dialog>
+    <dialog id="delete-dialog" aria-labelledby="delete-heading" aria-describedby="delete-title delete-file delete-help">
+      <h2 id="delete-heading">Delete this post?</h2>
+      <p id="delete-title"></p>
+      <p id="delete-file"></p>
+      <p id="delete-help">This removes the Markdown file from GitHub. Its link will stop working after the site rebuilds. Earlier versions remain in Git history.</p>
+      <p id="delete-status" role="status"></p>
+      <div class="actions">
+        <button type="button" id="cancel-delete" autofocus>Cancel</button>
+        <button type="button" id="confirm-delete" class="primary">Delete post</button>
       </div>
     </dialog>
   </main>
@@ -280,19 +300,22 @@
     let accountNote = '';
     const connected = () => writer ? authenticated : !!access;
     let revision = null;
+    let imported = false;
     let saving = false;
+    let deleting = false;
     let watch;
 
     function controls() {
-      const busy = saving || body.readOnly;
-      const editing = revision?.name === filename();
+      const busy = saving || deleting || body.readOnly;
+      const editing = Boolean(revision);
       const signedIn = connected();
       byId('connect').hidden = signedIn;
       byId('disconnect').hidden = byId('open-published').hidden = !signedIn;
       byId('identity').textContent = accountNote || (signedIn
         ? (writer ? 'Signed in as SevenTianyu' : 'Connected as SevenTianyu') : 'Only SevenTianyu can publish.');
       byId('token-option').hidden = !writer || signedIn || draft.checked;
-      byId('new-post').hidden = !revision;
+      byId('new-post').hidden = !editing && !imported;
+      openButton.textContent = editing ? 'Import .md' : 'Open .md';
       byId('offline').hidden = online;
       document.querySelector('.account').hidden = publish.hidden = !online;
       byId('visibility').textContent = draft.checked
@@ -305,7 +328,7 @@
       const checking = writer && (signingOut || authenticated === null);
       if (checking) byId('connect').disabled = byId('disconnect').disabled = byId('open-published').disabled = true;
       publish.disabled = busy || draft.checked || checking;
-      publish.textContent = saving ? 'Publishing…' : editing ? 'Publish changes' : 'Publish';
+      publish.textContent = saving ? 'Publishing…' : editing ? 'Publish changes' : imported ? 'Publish as new' : 'Publish';
       form.querySelector('[type=submit]').classList.toggle('primary', draft.checked || !online);
     }
 
@@ -319,16 +342,19 @@
       statusLine.textContent = message;
     }
 
-    function loadEditor(name, post, sha) {
-      if (saving || body.readOnly || (unsaved && !confirm('Replace your unsaved changes?'))) return false;
+    function loadEditor(name, post, sha, replacing = false) {
+      if (saving || deleting || body.readOnly || (unsaved && !confirm('Replace your unsaved changes?'))) return false;
       const { meta, content, photos } = post;
-      order = meta.order || null;
+      if (!replacing) {
+        order = meta.order || null;
+        revision = sha ? { name, sha } : null;
+        imported = !sha && !!name;
+      }
       title.value = meta.title || '';
       body.value = content;
-      revision = sha ? { name, sha } : null;
       // A published URL stays fixed. A new draft can follow title edits.
       const localName = name.replace(/\.md$/i, '');
-      customName = !sha && !!localName && validPostName(localName + '.md') &&
+      customName = imported && !!localName && validPostName(localName + '.md') &&
         !/^note-\d+$/.test(localName) && localName !== fitStem(titleStem(title.value));
       slug.value = customName ? localName : '';
       syncName();
@@ -338,8 +364,8 @@
       sequence = 0;
       for (const [id, data] of photos) registerImage(id, data);
       updatePreviews();
-      if (revision) revision.text = markdown();
-      unsaved = false;
+      if (revision && !replacing) revision.text = markdown();
+      unsaved = replacing;
       fileStatus.textContent = imageStatus.textContent = '';
       manual.hidden = true;
       manual.value = '';
@@ -409,7 +435,8 @@
     source.addEventListener('change', async () => {
       const file = source.files[0];
       source.value = '';
-      if (!file || body.readOnly) return;
+      if (!file || body.readOnly || saving || deleting) return;
+      const target = revision;
       let post;
       try {
         post = parseFile(new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()));
@@ -417,7 +444,9 @@
         fileStatus.textContent = 'Could not open this file. Use a plain UTF-8 Markdown file or a download from this editor. You can upload custom front matter directly to GitHub.';
         return;
       }
-      if (loadEditor(file.name, post)) body.focus();
+      if (target !== revision || saving || deleting) return;
+      if (target && !confirm('Import this file into ' + target.name + '? The link will stay the same. You can review the changes before publishing.')) return;
+      if (loadEditor(file.name, post, undefined, Boolean(target))) body.focus();
     });
 
     async function encodeImage(file) {
@@ -503,28 +532,30 @@
     body.addEventListener('input', updatePreviews);
 
     function filename() {
-      return slug.value.trim() + '.md';
+      return revision?.name ?? slug.value.trim() + '.md';
     }
 
     function syncName(typing = false) {
-      const original = revision?.name.slice(0, -3);
+      // Editing is bound to the opened file and its exact GitHub version.
+      slug.readOnly = Boolean(revision);
+      if (revision) {
+        customName = false;
+        slug.value = revision.name.slice(0, -3);
+        resetName.hidden = true;
+        nameHelp.textContent = 'Changes update this post at its original link. Choose New post to start a different article.';
+        return;
+      }
       const typed = slug.value.trim().replace(/\.md$/i, '');
-      if (!typed || typed === original) customName = false;
-      let stem = original ?? titleStem(title.value);
+      if (!typed) customName = false;
+      let stem = titleStem(title.value);
       if (customName) stem = validPostName(typed + '.md') ? typed : titleStem(typed);
       const fitted = fitStem(stem);
       if (!typing) slug.value = fitted;
       resetName.hidden = !customName;
-      resetName.textContent = revision ? 'Use original' : 'Use title';
-      if (revision) {
-        nameHelp.textContent = fitted === original
-          ? 'The file name stays the same so your published link keeps working.'
-          : 'Publishing with a new file name will create a separate post.';
-      } else {
-        nameHelp.textContent = customName
-          ? 'This file name stays the same when you edit the title.'
-          : 'Updates with your title. Spaces and punctuation become underscores.';
-      }
+      nameHelp.textContent = imported && online
+        ? 'This local file will become a new post. To update a post, open it in Open published and choose Import .md.'
+        : customName ? 'This file name stays the same when you edit the title.'
+        : 'Updates with your title. Spaces and punctuation become underscores.';
       if (fitted !== stem) nameHelp.textContent += ' Only the file name was shortened to fit GitHub Pages.';
     }
 
@@ -611,6 +642,11 @@
     const retryLibrary = byId('retry-library');
     const list = byId('post-list');
     const loadPost = byId('load-post');
+    const deletePost = byId('delete-post');
+    const deleteDialog = byId('delete-dialog');
+    const confirmDelete = byId('confirm-delete');
+    const cancelDelete = byId('cancel-delete');
+    let deletion = null;
     const recentTitles = new Map();
     let libraryRequest = 0;
     const maxBytes = 25 * 1024 * 1024;
@@ -637,7 +673,7 @@
       auth.remove();
     }
     window.addEventListener('beforeunload', event => {
-      if (online && (saving || unsaved)) {
+      if (online && (saving || deleting || unsaved)) {
         event.preventDefault();
         event.returnValue = true;
       }
@@ -652,6 +688,7 @@
       accountNote = note;
       if (!active) {
         pendingKey++;
+        deleteDialog.close();
         library.close();
       }
       controls();
@@ -689,7 +726,7 @@
     }
 
     async function refreshSession() {
-      if (!writer || signingOut || saving || document.hidden) return;
+      if (!writer || signingOut || saving || deleting || document.hidden) return;
       const check = ++sessionCheck;
       try {
         const session = await writerApi('session');
@@ -824,16 +861,19 @@
       libraryStatus.textContent = message;
       retryLibrary.hidden = false;
       loadPost.hidden = true;
+      deletePost.hidden = true;
+      list.disabled = true;
     }
 
     // An earlier request may finish after the dialog has been closed and reopened.
     async function refreshLibrary() {
-      if (!connected() || saving || signingOut) return;
+      if (!connected() || saving || signingOut || deleting) return;
       const version = ++libraryRequest;
       if (!library.open) library.showModal();
       libraryStatus.classList.remove('error');
       retryLibrary.hidden = true;
       loadPost.hidden = false;
+      deletePost.hidden = true;
       list.replaceChildren();
       list.disabled = loadPost.disabled = true;
       libraryStatus.textContent = 'Looking up posts…';
@@ -854,6 +894,7 @@
           const caption = document.createElement('span');
           const heading = recentTitles.get(file.sha) || file.title;
           caption.textContent = heading || file.name.replace(/\.md$/, '').replaceAll('_', ' ');
+          radio.dataset.title = caption.textContent;
           const fileLabel = document.createElement('small');
           fileLabel.textContent = file.name;
           caption.append(fileLabel);
@@ -861,6 +902,8 @@
           list.append(row);
         }
         list.disabled = loadPost.disabled = !list.childElementCount;
+        deletePost.hidden = !writer || !list.childElementCount;
+        deletePost.disabled = false;
         libraryStatus.textContent = list.childElementCount ? 'Editing the title keeps the original link.' : 'No posts to open yet.';
       } catch (error) {
         libraryError(error, version);
@@ -871,11 +914,11 @@
     byId('cancel-library').addEventListener('click', () => library.close());
     loadPost.addEventListener('click', async () => {
       const selected = list.querySelector('input:checked');
-      if (!connected() || !selected || loadPost.disabled) return;
+      if (!connected() || !selected || loadPost.disabled || deleting) return;
       const version = ++libraryRequest;
       const name = selected.value;
       const sha = selected.dataset.sha;
-      loadPost.disabled = list.disabled = true;
+      deletePost.disabled = loadPost.disabled = list.disabled = true;
       libraryStatus.textContent = 'Opening post…';
       try {
         const text = writer ? await writerApi('library', { name, sha })
@@ -891,9 +934,70 @@
         libraryError(error, version);
       } finally {
         if (version === libraryRequest && retryLibrary.hidden) {
-          loadPost.disabled = !list.childElementCount;
+          deletePost.disabled = loadPost.disabled = !list.childElementCount;
           list.disabled = false;
         }
+      }
+    });
+
+    list.addEventListener('change', () => {
+      if (!list.disabled && !deleting && list.querySelector('input:checked')) {
+        loadPost.disabled = deletePost.disabled = false;
+      }
+    });
+    deletePost.addEventListener('click', () => {
+      const choice = list.querySelector('input:checked');
+      if (!writer || !connected() || !choice || list.disabled || deleting || saving) return;
+      // Freeze the file and version shown in the confirmation, not just its position.
+      deletion = { name: choice.value, sha: choice.dataset.sha, row: choice.closest('label') };
+      byId('delete-title').textContent = choice.dataset.title;
+      byId('delete-file').textContent = deletion.name;
+      byId('delete-status').textContent = '';
+      deleteDialog.showModal();
+    });
+    cancelDelete.addEventListener('click', () => deleteDialog.close());
+    deleteDialog.addEventListener('cancel', event => {
+      if (deleting) event.preventDefault();
+    });
+    deleteDialog.addEventListener('close', () => { deletion = null; });
+    confirmDelete.addEventListener('click', async () => {
+      if (!writer || !connected() || deleting || !deleteDialog.open || !deletion || !deletion.row.isConnected) return;
+      const { name, sha, row } = deletion;
+      const version = ++libraryRequest;
+      deleting = cancelDelete.disabled = confirmDelete.disabled = true;
+      sessionCheck++;
+      controls();
+      byId('delete-status').textContent = 'Deleting this version from GitHub…';
+      try {
+        const saved = await writerApi('delete-post', { name, sha, confirm: true });
+        if (!shaPattern.test(saved.commit?.sha)) throw new Error();
+        deleteDialog.close();
+        row.remove();
+        recentTitles.delete(sha);
+        // Nothing else is selected implicitly after removing a post.
+        loadPost.disabled = deletePost.disabled = true;
+        deletePost.hidden = !list.childElementCount;
+        const current = revision?.name === name;
+        if (current) {
+          revision = null;
+          imported = false;
+          order = Date.now();
+          draft.checked = unsaved = true;
+          syncName();
+          clearResult();
+          showStatus('The published post was deleted. Your text is still here as a local draft.');
+        }
+        libraryStatus.textContent = 'Post deleted from GitHub. The site will update after the next build. ';
+        libraryStatus.append(link('View commit', viewer + '/commit/' + saved.commit.sha));
+        if (!list.childElementCount) byId('cancel-library').focus();
+        else list.querySelector('input').focus();
+      } catch (error) {
+        deleteDialog.close();
+        libraryError(error instanceof EditorError ? error :
+          new EditorError('Could not confirm deletion. Reload the list to check before trying again.'), version);
+      } finally {
+        deleting = cancelDelete.disabled = confirmDelete.disabled = false;
+        controls();
       }
     });
 
@@ -951,7 +1055,7 @@
       watch = setTimeout(check, 12000);
     }
 
-    async function uploadPost(name, sha, encoded) {
+    async function uploadPost(name, sha, encoded, intent) {
       // Stay under the request limit and split only on complete Base64 groups.
       const partSize = 3 * 1024 * 1024;
       const total = Math.ceil(encoded.length / partSize);
@@ -959,14 +1063,14 @@
       for (let index = 0; index < total; index++) {
         if (total > 1) showStatus(`Uploading part ${index + 1} of ${total}…`);
         const content = encoded.slice(index * partSize, (index + 1) * partSize);
-        const response = await writerApi('posts', { name, sha, upload, index, total, content });
+        const response = await writerApi('posts', { intent, name, sha, upload, index, total, content });
         if (index === total - 1) return response;
         if (response.pending !== true) throw new Error();
       }
     }
 
     async function publishPost() {
-      if (!online || saving || signingOut || body.readOnly || draft.checked) return;
+      if (!online || saving || deleting || signingOut || body.readOnly || draft.checked) return;
       const text = markdown();
       if (!text) return;
       const name = filename();
@@ -981,7 +1085,12 @@
         return;
       }
       if (!connected()) return signIn(true);
-      const expected = revision?.name === name ? revision.sha : undefined;
+      const expected = revision?.sha;
+      if (revision && !shaPattern.test(expected)) {
+        showStatus('Reopen the published post to check its version before saving.', true);
+        return;
+      }
+      if (imported && !revision && !confirm('Publish this local file as a new article? To update an existing post, cancel, open it in Open published and choose Import .md.')) return;
       if (expected && revision.text === text) {
         showStatus('This version is already saved on GitHub.');
         return;
@@ -1007,12 +1116,13 @@
         if (!connected() || draft.checked) return;
         showStatus('Sending the post and images to GitHub…');
         submitting = true;
-        const saved = writer ? await uploadPost(name, expected, content) : await request(path, { data: {
+        const saved = writer ? await uploadPost(name, expected, content, revision ? 'update' : 'create') : await request(path, { data: {
           branch: 'main', message: (expected ? 'Update ' : 'Publish ') + name,
           sha: expected, content
         } });
         if (!shaPattern.test(saved.content?.sha) || !shaPattern.test(saved.commit?.sha)) throw new Error();
         revision = { name, sha: saved.content.sha, text };
+        imported = false;
         recentTitles.set(revision.sha, title.value.trim());
         customName = false;
         syncName();

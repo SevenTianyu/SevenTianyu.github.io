@@ -241,7 +241,7 @@ test('editor POST routes require same origin, host, POST, JSON and the editor he
   const f = fixture();
   assert.equal((await f.request('posts', 'POST', post)).status, 401);
   assert.equal((await f.login()).status, 303);
-  for (const path of ['posts', 'library', 'logout']) {
+  for (const path of ['posts', 'library', 'delete-post', 'logout']) {
     assert.equal((await f.request(path)).status, 405);
     for (const override of [
       { origin: undefined }, { origin: 'https://elsewhere.example' }, { host: 'elsewhere.example' },
@@ -346,4 +346,45 @@ test('library rechecks GitHub repository permissions on every list and open', as
     assert.equal(denied.status, 403);
     assert(!f.requests.some(r => r.url.includes('/repos/')));
   }
+});
+
+const remove = (f, input = { ...article, confirm: true }) => f.request('delete-post', 'POST', post, input);
+
+test('delete-post requires sign-in and verifies the owner and installation on every call', async () => {
+  const f = fixture();
+  assert.equal((await remove(f)).status, 401);
+  assert.equal(f.requests.length, 0);
+  assert.equal((await f.login()).status, 303);
+  f.responses['/user'].id = 1;
+  assert.equal((await remove(f)).status, 403);
+  f.responses['/user'].id = owner.id;
+  const install = f.responses['/user/installations?per_page=100'].installations[0];
+  install.permissions.contents = 'read';
+  assert.equal((await remove(f)).status, 403);
+  install.permissions.contents = 'write';
+  assert.equal((await remove(f, article)).status, 400);
+  assert(!f.requests.some(r => r.url.includes('/repos/')));
+  const commit = { sha: 'd'.repeat(40) };
+  f.responses[detail] = { ...file, path: 'content/' + file.name };
+  f.responses[directory + '/' + file.name] = { commit, secret: credentials.access_token };
+  f.requests.length = 0;
+  const result = await remove(f);
+  assert.equal(result.status, 200);
+  assert.deepEqual(JSON.parse(result.body), { commit });
+  assert.deepEqual(f.requests.map(r => r.method), ['GET', 'GET', 'GET', 'GET', 'DELETE']);
+  assert(f.requests.every(r => r.token === 'Bearer ' + credentials.access_token));
+  assert.equal(f.requests.at(-1).body.sha, article.sha);
+});
+
+test('delete-post propagates safe errors and clears a revoked session', async () => {
+  const f = fixture();
+  await f.login();
+  for (const [status, expected] of [[404, 409], [401, 401]]) {
+    f.responses[detail] = new Response(credentials.access_token, { status });
+    const result = await remove(f);
+    assert.equal(result.status, expected);
+    assert(!result.body.includes(credentials.access_token));
+  }
+  assert.equal(await f.authenticated(), false);
+  assert(!f.requests.some(r => r.method === 'DELETE'));
 });

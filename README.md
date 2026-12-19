@@ -10,9 +10,17 @@
 
 New posts get their file name from the title. For example, **Hello, GitHub! 你好** becomes `Hello_GitHub_你好.md`. The editor preserves capitalization and combines runs of punctuation and spaces into one underscore. You can override the name or click **Use title** to follow the title again. For very long titles, only the file name is shortened to leave room for the GitHub Pages `.html` extension. The full title stays in the article.
 
-Use **New post** to start another article in the same tab. To revise an article, choose **Open published**, select its title and click **Edit post**. Make your edits and click **Publish changes**. Changing the title keeps the original name and link. Manually changing the file name creates a separate post. If you change it by accident, click **Use original**.
+To revise an article, choose **Open published**, select its title and click **Edit post**. Make your edits and click **Publish changes**. The file name is read-only while editing. The editor keeps the same link even when you change the title. To start a separate article, choose **New post**.
+
+If you edited a local Markdown copy, first open the published article. Choose **Import .md** to load your changes into that article, review them, then click **Publish changes**. Opening a file in a blank editor uses **Publish as new** and asks for confirmation before creating a separate article.
 
 The hosted editor loads posts through your signed-in session. The list uses the public titles from the latest Pages build and falls back to file names while a build is pending or the title index is unavailable. If loading fails, choose **Retry** to refresh the list. If the file has changed elsewhere, download your edits before reopening the latest version. The editor rejects conflicting writes.
+
+### Delete a published post
+
+Sign in to the hosted editor and choose **Open published**. Select the post and click **Delete…**. Check both the title and the file name before choosing **Delete post**. The editor checks the exact file version again. If it has changed, refresh the list and review it first.
+
+The post disappears from the site when GitHub Pages finishes rebuilding. Its old link stops working. The deletion removes the Markdown file, including any embedded images. Earlier versions remain in Git history, and separately uploaded images stay in the repository. If the deleted post is open in the editor, the text stays in the tab as a local draft. Choose **Download .md** before leaving to keep that copy.
 
 ### Owner setup
 
@@ -28,7 +36,7 @@ The [original editor link](https://seventianyu.github.io/write.html) forwards to
 
 Use **Download .md** to save before leaving. **Save as draft** disables publishing. To finish later, choose **Open .md** and uncheck **Save as draft** when ready. Keep private drafts on your device. Even a file marked `published: false` is visible in the public repository and its history if uploaded manually.
 
-You can also use [Upload Markdown](https://github.com/SevenTianyu/SevenTianyu.github.io/upload/main/content) to drop a file into `content/` and choose **Commit changes** on `main`. The editor treats a local file as a new post. Use **Open published** when updating an existing file.
+You can also use [Upload Markdown](https://github.com/SevenTianyu/SevenTianyu.github.io/upload/main/content) to drop a file into `content/` and choose **Commit changes** on `main`. Use **Open published** in the editor when updating an existing file.
 
 ## Bring your own Markdown
 

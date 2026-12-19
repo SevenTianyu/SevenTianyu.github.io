@@ -1,6 +1,7 @@
 import { pipeline } from 'node:stream/promises';
 import { appPath, authorizeURL, github, origin, PublicError, random, registration } from './github.mjs';
 import { library } from './library.mjs';
+import { deletePost } from './delete-post.mjs';
 import { session, createSession, lifetime, logout } from './session.mjs';
 import { publish } from './publish.mjs';
 
@@ -66,7 +67,7 @@ export function handler(store, fetcher = fetch) {
   return async function writer(req, res) {
     const { pathname, searchParams: params } = new URL(req.url, origin);
     const action = pathname.split('/').pop();
-    const isPost = ['logout', 'posts', 'library'].includes(action);
+    const isPost = ['logout', 'posts', 'library', 'delete-post'].includes(action);
     const isApi = action === 'session' || isPost;
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('Referrer-Policy', 'no-referrer');
@@ -96,9 +97,12 @@ export function handler(store, fetcher = fetch) {
         if (action === 'session') return json({ authenticated: Boolean(current) });
         if (!current) return json({ error: 'Sign in with GitHub to continue.' }, 401);
         try {
-          if (action === 'library' || req.body?.index === 0) {
+          if (action === 'library' || action === 'delete-post' || req.body?.index === 0) {
             const app = JSON.parse(await store.get(appPath));
             await gh.verify(current.token, app);
+          }
+          if (action === 'delete-post') {
+            return json(await deletePost(req.body, { token: current.token, fetcher }));
           }
           if (action === 'library') {
             const result = await library(req.body, { ...current, fetcher });
@@ -115,6 +119,7 @@ export function handler(store, fetcher = fetch) {
           return json(await publish(req.body, { ...current, store, fetcher }));
         } catch (error) {
           if (res.headersSent || res.destroyed) return;
+          if (action === 'delete-post' && !(error instanceof PublicError)) throw error;
           if (error.status === 401) {
             await logout(store, key);
             setCookie(res, sessionCookie, '', 0);
