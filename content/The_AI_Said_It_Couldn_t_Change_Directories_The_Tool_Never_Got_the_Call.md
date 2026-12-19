@@ -2,9 +2,9 @@
 title: "The AI Said It Couldn't Change Directories. The Tool Never Got the Call."
 category: Tech
 order: 1797678582321
-description: "I moved the same example from my prompt into the conversation history. Across eight tasks, the model passed 64 of 64 runs, up from 47."
+description: "I moved a tool call and its result from my prompt into the chat history. All 64 runs passed. My tests never checked whether the AI’s answer was correct."
 image: "/assets/social/same-text-different-roles.png"
-image_alt: "Same text. Different roles. The model passed 47/64 runs with the example in the prompt and 64/64 with it in the conversation history. 8 tasks, 64 paired runs."
+image_alt: "Same text. Different roles. Across 8 tasks and 64 paired runs, 47 of 64 passed with the example in the prompt and 64 of 64 with it in the chat history. An orange trail climbs a blue contour map."
 published: true
 ---
 
