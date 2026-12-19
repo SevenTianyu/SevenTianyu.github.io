@@ -1,90 +1,48 @@
-<p align="center">
-  <img src="./assets/wordmark.svg" alt="Human Bridge wordmark" width="720">
-</p>
+# treeyeert
 
-<h1 align="center">Human Bridge</h1>
+[Website](https://seventianyu.github.io/) · [Write a post](https://seventianyu.github.io/write.html) · [Upload Markdown](https://github.com/SevenTianyu/SevenTianyu.github.io/upload/main/content) · [Check publication](https://github.com/SevenTianyu/SevenTianyu.github.io/actions)
 
-<p align="center">
-  A prompt-native personal page builder for warmer introductions, sharper research, and better reasons to reach out.
-</p>
+## Publish from the browser
 
-<p align="center">
-  <a href="./index.html">Landing</a> |
-  <a href="./studio.html">Studio</a> |
-  <a href="./profile.html">Profile preview</a> |
-  <a href="./docs/architecture.md">Architecture</a>
-</p>
+1. Open **Write a post**, enter a title, choose Essays, Books or Tech, and write. Paste screenshots directly in the body or choose **Add images**. Edit the words in the first pair of brackets to describe each image.
+2. Click **Download .md**. The file includes the images. The editor runs entirely in your browser and doesn’t save a copy when you close the tab.
+3. Open **Upload Markdown** and drop the file into `content/`. Choose **Commit changes** on `main`. GitHub Pages builds and publishes automatically. The homepage shows the latest four posts. Writing lists them all.
 
-## What It Is
+To revise a post, open its file under [content](content/) on GitHub and click the pencil. Keeping the filename preserves shared links. Keep private drafts off GitHub. Even a file marked `published: false` is visible in the public repository and its history.
 
-Human Bridge turns a compact biography into two things:
+## Bring your own Markdown
 
-- An elegant personal page that feels composed even when the person has only a few public signals.
-- A copy-ready prompt that asks the visitor why they want to connect, then helps their agent draft the right next artifact.
+Upload a plain UTF-8 file such as `2026-01-15-a-walk.md`. Start with a single title and leave a blank line before the body.
 
-The project was inspired by a simple interaction pattern: a personal page with a button that copies a prewritten agent prompt. Human Bridge extends that into a product surface where anyone can provide a few personal signals and generate a more intentional page.
+```markdown
+# A walk
 
-## Why It Exists
-
-Most personal pages either become overbuilt portfolios or underwhelming link lists. Human Bridge aims for a smaller, more useful shape:
-
-- Present the person with taste and restraint.
-- Make sparse information feel intentional rather than empty.
-- Help visitors state their purpose before they reach out.
-- Turn browsing into action: interview outline, warm intro, hiring brief, collaboration note, or invitation draft.
-
-## Current Prototype
-
-This first version is a zero-dependency static prototype:
-
-- `index.html` introduces the product and visual direction.
-- `studio.html` lets a creator enter profile signals.
-- `profile.html` renders a generated profile preview.
-- `app.js` stores the profile locally and builds prompt variants.
-- `docs/architecture.md` outlines the backend and LLM path.
-
-No build step is required.
-
-```bash
-python3 -m http.server 4173
+I took the long way home.
 ```
 
-Then open:
+The default category is Essays. A `YYYY-MM-DD-` filename prefix sorts plain posts by date. The editor sets a numeric `order` automatically. Files without either sort below dated posts in reverse filename order. Choose unique names and avoid `index.md` and `README.md`.
 
-```text
-http://localhost:4173
+To set a category, put this optional header at the very top. You can omit the Markdown heading when setting `title` here.
+
+```yaml
+---
+title: "Field notes"
+category: Tech
+published: true
+---
 ```
 
-## Design Direction
+The editor embeds image data at the end of the file. Leave the reference definitions intact when editing. For technical posts, use `## Experiment appendix` on its own line to fold everything after it into a disclosure section.
 
-The visual language is intentionally quiet and editorial: warm black, paper tones, brass accents, large serif type, precise borders, and a single decisive action. It borrows the feeling of a gallery index without copying the density of a portfolio page.
+## Images
 
-The target is not "more content." The target is a better connective surface.
+- For a few images, use the editor and upload one file. It accepts PNG, JPEG and WebP, resizes images to a maximum of 1,800 pixels on the long side and re-encodes them locally. Small PNGs stay lossless. Photos typically become WebP.
+- For many images, upload the Markdown and the images together to `content/`. Use a unique filename like `trail-overlook.webp` and write `![The trail above the lake](trail-overlook.webp)` in the post. You can also put the file under `content/images/` and link to `images/trail-overlook.webp`. Match the capitalization exactly.
+- Use PNG for sharp text and diagrams, WebP or JPEG for photos. Around 1,400 pixels wide works well for a 700-pixel reading column. Aim for a few hundred KB per photo. Embedded data adds about one third to the image size. GitHub limits browser uploads to 25 MiB per file.
+- Check screenshots for private information before sharing. A local path such as `C:\Photos\lake.jpg` won’t work for visitors.
 
-## Prompt Behavior
+## Local preview
 
-The copied prompt follows this sequence:
+An exported project includes `dist/index.html`. Unzip the whole folder and open that file. To rebuild from source, install Node.js 22+ and either the `github-pages` gem or Docker. Run `npm run build` to generate `dist/` and `npm test` to verify a temporary set of posts. You can also create a draft with `npm run new -- an-afternoon "An afternoon" Essays`. Change `published: false` to `published: true` to publish it.
 
-1. Ask the visitor why they want to connect.
-2. Use the creator's profile as context.
-3. Choose the right output format based on the visitor's purpose.
-4. Draft a useful next artifact in the selected tone.
-
-Current prompt styles:
-
-- Editorial
-- Warm intro
-- Operator
-- Interviewer
-
-## Next Build
-
-The natural next step is to replace the in-browser profile shaping with a backend pipeline:
-
-- Parse raw user inputs into structured profile JSON.
-- Use an LLM to write page sections without inventing details.
-- Generate multiple prompt variants.
-- Publish a shareable page at a stable slug.
-- Add auth, private drafts, and deployment.
-
-Human Bridge should make it easier to show yourself without performing, and easier to reach out without being vague.
+GitHub Pages uses the built-in Jekyll build from the root of `main`. No custom workflow or local build is needed to publish. Settings live in `_config.yml`, page templates in `_layouts/` and `_includes/`, styles in `assets/style.css`. Run `npm run mountain` after editing the contour coordinates.

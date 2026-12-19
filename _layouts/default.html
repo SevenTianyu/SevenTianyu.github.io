@@ -1,0 +1,26 @@
+{%- capture root -%}{% include root.html %}{%- endcapture -%}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% unless page.section == 'home' %}{% include title.html item=page %} · {% endunless %}{{ site.title }}</title>
+  <link rel="icon" href="{{ root }}assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ root }}assets/style.css">
+  {% if page.filters %}<script src="{{ root }}assets/filter.js" defer></script>{% endif %}
+</head>
+<body>
+  <header class="masthead">
+    <a class="signature" href="{{ root }}index.html" aria-label="{{ site.title }} home">
+      <img src="{{ root }}assets/logo.svg" width="58" height="47" alt="">
+    </a>
+    <nav aria-label="Main navigation">
+      <a href="{{ root }}index.html"{% if page.section == 'home' %} aria-current="page"{% endif %}>Home</a>
+      <a href="{{ root }}writing.html"{% if page.layout == 'article' %} aria-current="location"{% elsif page.section == 'writing' %} aria-current="page"{% endif %}>Writing</a>
+      <a href="{{ root }}about.html"{% if page.section == 'about' %} aria-current="page"{% endif %}>About</a>
+    </nav>
+  </header>
+  {{ content }}
+  <footer class="colophon">{{ site.title }}</footer>
+</body>
+</html>

@@ -1,0 +1,4 @@
+{%- assign folders = page.dir | split: "/" -%}
+{%- for folder in folders -%}
+  {%- unless folder == empty -%}../{%- endunless -%}
+{%- endfor -%}

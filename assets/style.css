@@ -1,0 +1,265 @@
+:root {
+  --paper: #fcfbf6;
+  --ink: #202c3c;
+  --blue: #254575;
+  --copy: #495568;
+  --muted: #576274;
+  --category: #687383;
+  --rule: #c7cdd0;
+  --hairline: #e5e4dd;
+  --accent: #bd4829;
+  --underline: #e45f38;
+  --roman: Baskerville, Georgia, "Times New Roman", serif;
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+* { box-sizing: border-box; }
+body { width: min(830px, 100% - 64px); margin: 0 auto; }
+h1, h2, h3, p, ul { margin: 0; }
+h1, h2, h3 { font-family: var(--roman); font-weight: 650; }
+h1 { font-size: 39px; line-height: 1.24; letter-spacing: -.018em; }
+h2 { font-size: 25px; line-height: 1.35; }
+a { color: inherit; text-decoration: none; }
+button {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+}
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 5px; }
+::selection { color: var(--ink); background: #f4dbca; }
+
+/* Signature and navigation */
+.masthead, .list-heading, .article-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.masthead { height: 100px; }
+.signature img { display: block; width: 54px; height: auto; }
+.masthead nav, .filters:not([hidden]) {
+  display: flex;
+  gap: 30px;
+  font-size: 15px;
+  color: var(--muted);
+}
+.masthead nav a, .filters button { position: relative; padding: 10px 0; }
+[aria-current], [aria-pressed="true"] { color: var(--ink); font-weight: 500; }
+[aria-current]::after, [aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  width: 1.6em;
+  height: 2px;
+  background: var(--underline);
+  border-radius: 60% 35% 50% 30%;
+  transform: translateX(-50%) rotate(-3deg);
+}
+.colophon {
+  margin: 62px 0 46px;
+  font: italic 20px/1.4 var(--roman);
+  color: var(--blue);
+  letter-spacing: -.025em;
+}
+
+/* Introduction and map */
+.introduction {
+  display: grid;
+  grid-template-columns: 54.34% 45.66%;
+  align-items: center;
+  min-height: 255px;
+  margin: 23px 0 57px;
+}
+#greeting {
+  white-space: nowrap;
+  font-size: clamp(39px, 5.7vw, 52px);
+  line-height: 1.12;
+  letter-spacing: -.035em;
+}
+#greeting i {
+  color: var(--blue);
+  font: italic 400 1.327em/1.12 var(--roman);
+  font-size-adjust: .445;
+  letter-spacing: -.045em;
+}
+.intro-copy {
+  margin-top: 24px;
+  color: var(--copy);
+  font-size: 17px;
+  line-height: 1.78;
+}
+.intro-copy span { display: block; text-wrap: pretty; }
+.mountain { position: relative; display: block; width: 104%; color: var(--copy); }
+.mountain > svg { display: block; width: 100%; height: auto; }
+.caption {
+  position: absolute;
+  bottom: 0;
+  right: 4%;
+  font: italic 15px/1.5 var(--roman);
+  letter-spacing: .005em;
+}
+.caption svg { margin-left: .15em; vertical-align: -.045em; }
+
+/* Recent writing and archive */
+.list-heading { padding-bottom: 16px; }
+.list-heading h2 { font-size: 24px; }
+.list-heading a, .article-nav { color: var(--muted); font-size: 15px; }
+.list-heading a span { padding-left: .15em; }
+.post-list { padding: 0; border-top: 1px solid var(--rule); list-style: none; }
+.post-list li { border-bottom: 1px solid var(--hairline); }
+.post-list a {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  align-items: baseline;
+  padding: 20px 0;
+}
+.post-title {
+  min-width: 0;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.65;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+.category {
+  flex: none;
+  font-size: 14px;
+  white-space: nowrap;
+  color: var(--category);
+}
+.archive, .reading { margin: 47px auto 0; }
+.archive h1 { margin-bottom: 22px; }
+.filters:not([hidden]) { margin-bottom: 21px; font-size: 16px; }
+.empty { color: var(--muted); margin-top: 30px; }
+main:has(.introduction:only-child) + .colophon {
+  border-top: 1px solid var(--hairline);
+  padding-top: 24px;
+}
+
+/* Article and about pages */
+.reading, .reading + .colophon { max-width: 700px; margin-inline: auto; }
+.reading h1 { margin-bottom: 35px; text-wrap: balance; }
+.prose {
+  font-size: 18px;
+  line-height: 2;
+  overflow-wrap: anywhere;
+}
+.prose :where(p, ul, ol, pre, blockquote, table) { margin: 0 0 1.3em; }
+.prose p { text-wrap: pretty; }
+.prose :where(h2, h3) { margin: 1.9em 0 .8em; text-wrap: pretty; }
+.prose h3 { font-size: 1.15em; }
+.prose :where(ul, ol) { padding-inline-start: 1.5em; }
+.prose img { display: block; max-width: 100%; height: auto; margin-inline: auto; }
+.prose a {
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: .24em;
+  text-decoration-color: var(--rule);
+}
+.prose blockquote {
+  padding: 0 0 0 1.2em;
+  color: var(--copy);
+  border-left: 2px solid var(--underline);
+}
+.prose code {
+  font: .88em/1.75 ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  background: #f2f0e8;
+  padding: .13em .28em;
+  border-radius: 3px;
+}
+.prose div.highlight { margin: 0 0 1.3em; }
+.prose pre {
+  background: #f2f0e8;
+  padding: 1em 1.35em;
+  overflow-x: auto;
+  line-height: 1.7;
+}
+.prose pre code { padding: 0; }
+.prose table {
+  width: 100%;
+  border-collapse: collapse;
+  border-top: 1px solid var(--rule);
+  font-size: .94em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.7;
+  text-align: left;
+}
+.prose th, .prose td { border-bottom: 1px solid var(--hairline); padding: .65em .4em; }
+.prose th { font-weight: 600; }
+.appendix {
+  margin-top: 2.6em;
+  border-top: 1px solid var(--rule);
+  font-size: 16px;
+  color: var(--copy);
+}
+.appendix summary {
+  cursor: pointer;
+  padding: 17px 0;
+  font: 600 19px/1.7 var(--roman);
+  color: var(--blue);
+}
+.appendix summary::marker { font-size: .75em; }
+.appendix[open] summary { margin-bottom: .5em; }
+.article-nav { border-top: 1px solid var(--hairline); margin-top: 50px; padding-top: 24px; }
+article:has(.appendix) + .article-nav { margin-top: 0; }
+
+@media (hover: hover) {
+  a:hover, button:hover, .prose a:hover, .appendix summary:hover { color: var(--accent); }
+  .mountain:hover .trail { stroke-width: 2.95; }
+  .mountain:hover .halo { stroke-width: 1.9; opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  a, button, summary { transition: color .17s; }
+  .trail, .halo { transition: stroke-width .2s, opacity .2s; }
+}
+
+@media (min-width: 700px) and (max-width: 784.98px) {
+  .intro-copy { font-size: 15.5px; }
+  .introduction { margin-block: 12px 42px; }
+  .caption { font-size: 13px; }
+}
+@media (max-width: 699.98px) {
+  body { width: calc(100% - 46px); }
+  .masthead { height: 75px; }
+  .masthead nav { font-size: 14px; gap: 22px; }
+  .signature img { width: 45px; }
+  .introduction { display: block; min-height: 0; margin: 17px 0 32px; }
+  #greeting { font-size: clamp(28px, 9.23vw, 36px); }
+  .intro-copy { margin-top: 12px; font-size: 15.5px; line-height: 1.68; }
+  .mountain { width: min(84%, 320px); margin: 19px auto 0; }
+  .caption { font-size: 13px; right: 1.5%; bottom: -6px; }
+  .list-heading { padding-bottom: 12px; }
+  .list-heading h2 { font-size: 21px; }
+  .list-heading a, .article-nav { font-size: 14px; }
+  .post-list a { gap: 15px; padding: 16px 0; }
+  .post-title { font-size: 16.5px; line-height: 1.5; text-wrap: balance; }
+  .category { font-size: 13px; }
+  .colophon { font-size: 18px; margin-block: 39px 30px; }
+  .archive, .reading { margin-top: 29px; }
+  h1 { font-size: 29px; }
+  h2 { font-size: 22px; }
+  .archive h1 { margin-bottom: 15px; }
+  .filters:not([hidden]) { gap: 24px; font-size: 15px; margin-bottom: 16px; }
+  .reading h1 { margin-bottom: 25px; font-size: clamp(24px, 7.5vw, 29px); letter-spacing: -.015em; }
+  .prose { font-size: 16.5px; line-height: 2; }
+  .prose pre { padding: .9em; }
+  .appendix { font-size: 15px; }
+  .appendix summary { font-size: 17px; }
+  .prose th, .prose td { padding: .55em .22em; }
+}
+@media (max-width: 364.98px) {
+  body { width: calc(100% - 36px); }
+  .masthead nav { gap: 17px; }
+  .intro-copy { line-height: 1.65; text-wrap: pretty; }
+  .intro-copy span { display: inline; }
+  .caption { bottom: -12px; }
+  .post-list a { gap: 10px; }
+}

@@ -1,0 +1,2 @@
+{%- assign fallback = include.item.name | split: '.' | first | replace: '-', ' ' | replace: '_', ' ' -%}
+{{- include.item.title | default: fallback | strip_html | escape_once -}}

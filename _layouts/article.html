@@ -1,0 +1,26 @@
+---
+layout: default
+---
+{% unless page.draft %}
+<main class="reading">
+  <article>
+    <h1>{% include title.html item=page %}</h1>
+    <div class="prose">
+      {% assign marker = '<h2 id="experiment-appendix">Experiment appendix</h2>' %}
+      {% assign sections = content | split: marker %}
+      {{ sections.first }}
+      {% if sections.size > 1 %}
+        <details class="appendix">
+          <summary>Experiment appendix</summary>
+          {{ sections[1] }}
+        </details>
+      {% endif %}
+    </div>
+  </article>
+  {% capture root %}{% include root.html %}{% endcapture %}
+  <nav class="article-nav" aria-label="Post navigation">
+    <a href="{{ root }}writing.html">← All posts</a>
+    <a href="{{ root }}index.html">Back home →</a>
+  </nav>
+</main>
+{% endunless %}

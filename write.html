@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Write a post · treeyeert</title>
+  <style>
+    :root {
+      background: #fcfbf6;
+      color: #202c3c;
+      font: 16px/1.65 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      accent-color: #254575;
+    }
+    * { box-sizing: border-box; }
+    body { max-width: 700px; margin: 0 auto; padding: clamp(24px, 5vw, 56px) 22px; }
+    h1 { margin: 0; font: 600 36px/1.25 Baskerville, Georgia, "Times New Roman", serif; }
+    a { color: #254575; text-underline-offset: 3px; }
+    p { margin: 6px 0 0; color: #576274; font-size: 14px; }
+    form { margin-top: 24px; }
+    label, button { cursor: pointer; }
+    label, legend { font-weight: 500; }
+    input, textarea, button { font: inherit; color: inherit; }
+    :focus-visible { outline: 2px solid #bd4829; outline-offset: 3px; }
+    input[type=text], textarea {
+      display: block; width: 100%; min-width: 0; background: transparent;
+      border: 0; border-bottom: 1px solid #c7cdd0; border-radius: 0; padding: 7px 0;
+    }
+    ::placeholder { color: #687383; opacity: 1; }
+    [hidden] { display: none; }
+    #title { font-size: 21px; }
+    fieldset {
+      display: flex; flex-wrap: wrap; column-gap: 22px; align-items: center;
+      border: 0; margin: 18px 0 22px; padding: 0; min-width: 0;
+    }
+    legend { float: left; padding: 0; }
+    input[type=radio], input[type=checkbox] { margin: 0 6px 0 0; width: 16px; height: 16px; vertical-align: -2px; }
+    fieldset label { font-weight: 400; padding-block: 5px; }
+    small { margin-left: 8px; font-size: 14px; font-weight: 400; color: #576274; }
+    textarea {
+      margin: 8px 0 18px; padding: 12px 14px; line-height: 1.95;
+      border: 1px solid #c7cdd0; min-height: 190px; height: 29vh; resize: vertical;
+    }
+    #body { margin-bottom: 0; }
+    .images { margin-bottom: 18px; }
+    .images button { text-decoration: underline; text-underline-offset: 4px; }
+    .images p { margin: 0; }
+    #previews { display: flex; flex-wrap: wrap; gap: 12px; }
+    figure { margin: 10px 0 6px; color: #576274; font-size: 13px; text-align: center; }
+    figure img { display: block; width: 84px; height: 64px; object-fit: contain; background: #f1f0e9; }
+    #image-status { color: #bd4829; overflow-wrap: anywhere; }
+    .filename { display: flex; align-items: baseline; margin-bottom: 18px; gap: 6px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 22px 0 12px; }
+    button { border: 0; background: none; color: #254575; min-height: 44px; padding: 0; }
+    button[type=submit] { background: #254575; color: #fcfbf6; padding: 0 18px; border-radius: 3px; }
+    button:hover { color: #bd4829; }
+    button[type=submit]:hover { color: #fcfbf6; background: #183865; }
+    #status { color: #254575; overflow-wrap: anywhere; }
+    #status:empty { margin: 0; }
+    @media (max-width: 480px) {
+      body { padding-inline: 18px; }
+      fieldset { column-gap: 16px; }
+      legend { float: none; }
+      small { display: block; margin: 0; }
+      .actions { gap: 8px 12px; }
+      button { font-size: 14px; }
+      button[type=submit] { padding: 0 10px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Write a post</h1>
+    <p>Text and images stay on your device. Download your post before closing this page. Reopen it to start a new post.</p>
+    <form autocomplete="off" novalidate>
+      <label for="title">Title</label>
+      <input type="text" id="title" placeholder="Post title" required>
+      <fieldset>
+        <legend>Category</legend>
+        <label><input type="radio" name="category" value="Essays" checked>Essays</label>
+        <label><input type="radio" name="category" value="Books">Books</label>
+        <label><input type="radio" name="category" value="Tech">Tech</label>
+      </fieldset>
+      <label for="body">Body <small>Use plain text or Markdown. Leave a blank line between paragraphs.</small></label>
+      <textarea id="body" aria-describedby="image-help" required></textarea>
+      <div class="images">
+        <button id="add-images" type="button">Add images</button>
+        <input hidden id="picker" type="file" accept="image/jpeg,image/png,image/webp" multiple>
+        <p id="image-help">Paste or choose JPEG, PNG or WebP images. The editor embeds them in your Markdown file and limits the longest side to 1,800 pixels.</p>
+        <p id="image-status" role="status"></p>
+        <div id="previews"></div>
+        <p id="alt-help" hidden>Describe each image in the first pair of brackets. Delete the whole line to remove the image.</p>
+      </div>
+      <label for="slug">File name <small>Optional. Use lowercase letters, numbers and hyphens.</small></label>
+      <div class="filename">
+        <input type="text" id="slug" autocapitalize="none" spellcheck="false" maxlength="80">
+        <span>.md</span>
+      </div>
+      <label><input type="checkbox" id="draft">Save as draft</label>
+      <p>Drafts stay off the site but remain visible in a public repository. Keep private drafts on your device. To publish a saved draft, change <code>published: false</code> to <code>published: true</code> in the file.</p>
+      <div class="actions">
+        <button type="submit">Download .md</button>
+        <button type="button" id="copy">Copy Markdown</button>
+      </div>
+      <p id="status" role="status"></p>
+      <textarea id="manual" aria-label="Markdown to copy" readonly hidden></textarea>
+      <p>To publish, <a href="https://github.com/SevenTianyu/SevenTianyu.github.io/upload/main/content" target="_blank" rel="noopener noreferrer">upload your .md file on GitHub</a> and commit it to <code>main</code>. GitHub Pages updates the site automatically.</p>
+    </form>
+  </main>
+  <script>
+    const form = document.querySelector('form');
+    const { title, body, slug, draft, category } = form.elements;
+    const statusLine = document.getElementById('status');
+    const manual = document.getElementById('manual');
+    const order = Date.now();
+    const reserved = ['index', 'about', 'writing', 'readme'];
+    slug.placeholder = 'note-' + order;
+
+    const picker = document.getElementById('picker');
+    const imageStatus = document.getElementById('image-status');
+    const previews = document.getElementById('previews');
+    const altHelp = document.getElementById('alt-help');
+    const images = new Map();
+    let sequence = 0;
+
+    async function encodeImage(file) {
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+        throw new Error('Unsupported image type');
+      }
+      const bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, 1800 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const context = canvas.getContext('2d');
+      context.imageSmoothingQuality = 'high';
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close();
+      // Keep small screenshots lossless. Use WebP for photos and larger images.
+      if (file.type === 'image/png') {
+        const png = canvas.toDataURL('image/png');
+        if (png.length < 1400000) return png;
+      }
+      const webp = canvas.toDataURL('image/webp', 0.9);
+      if (file.type === 'image/jpeg' && !webp.startsWith('data:image/webp')) {
+        return canvas.toDataURL('image/jpeg', 0.9);
+      }
+      return webp;
+    }
+
+    function usedImages() {
+      const refs = new Set(Array.from(body.value.matchAll(/!\[[^\n]*?\]\[(image-\d+)\]/gi),
+        match => match[1].toLowerCase()));
+      return [...images].filter(([id]) => refs.has(id));
+    }
+
+    function updatePreviews() {
+      const active = usedImages();
+      previews.replaceChildren(...active.map(([, image]) => image.figure));
+      altHelp.hidden = !active.length;
+    }
+
+    async function insertImages(files) {
+      if (body.readOnly || !files.length) return;
+      const start = body.selectionStart;
+      const end = body.selectionEnd;
+      body.readOnly = true;
+      const buttons = form.querySelectorAll('button');
+      buttons.forEach(button => button.disabled = true);
+      imageStatus.textContent = 'Preparing images…';
+      const lines = [];
+      const failed = [];
+      for (const file of files) {
+        try {
+          const data = await encodeImage(file);
+          let id;
+          do { id = 'image-' + ++sequence; } while (body.value.toLowerCase().includes('[' + id + ']'));
+          const figure = document.createElement('figure');
+          const img = new Image();
+          img.alt = '';
+          img.src = data;
+          const caption = document.createElement('figcaption');
+          caption.textContent = id;
+          figure.append(img, caption);
+          images.set(id, { data, figure });
+          lines.push('![Image ' + sequence + '][' + id + ']');
+        } catch {
+          failed.push(file.name);
+        }
+      }
+      body.readOnly = false;
+      buttons.forEach(button => button.disabled = false);
+      imageStatus.textContent = failed.length
+        ? 'Could not add ' + failed.join(', ') + '. Try a JPEG, PNG or WebP image.' : '';
+      if (!lines.length) return;
+      const before = body.value.slice(0, start);
+      const gap = !before || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
+      body.setRangeText(gap + lines.join('\n\n') + '\n\n', start, end, 'end');
+      body.dispatchEvent(new Event('input', { bubbles: true }));
+      body.focus();
+    }
+
+    document.getElementById('add-images').addEventListener('click', () => picker.click());
+    picker.addEventListener('change', () => {
+      insertImages([...picker.files]);
+      picker.value = '';
+    });
+    body.addEventListener('paste', event => {
+      const files = event.clipboardData.files;
+      if (!files.length) return;
+      event.preventDefault();
+      insertImages([...files]);
+    });
+    body.addEventListener('input', updatePreviews);
+
+    function filename() {
+      return (slug.value.trim() || slug.placeholder) + '.md';
+    }
+
+    function markdown() {
+      if (body.readOnly) return;
+      const name = slug.value.trim();
+      title.setCustomValidity(title.value.trim() ? '' : 'Enter a title.');
+      body.setCustomValidity(body.value.trim() ? '' : 'Write the body of your post.');
+      slug.setCustomValidity('');
+      if (name && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name)) {
+        slug.setCustomValidity('Use lowercase letters or numbers with single hyphens between words. Leave off .md.');
+      } else if (reserved.includes(name)) {
+        slug.setCustomValidity('This file name is already in use. Choose another.');
+      }
+      if (!form.reportValidity()) return;
+      const definitions = usedImages().map(([id, image]) => '[' + id + ']: ' + image.data);
+      const text = definitions.length ? body.value.trimEnd() + '\n\n' + definitions.join('\n') : body.value;
+      return [
+        '---',
+        'title: ' + JSON.stringify(title.value.trim()),
+        'category: ' + category.value,
+        'order: ' + order,
+        'published: ' + !draft.checked,
+        '---', '', text, ''
+      ].join('\n');
+    }
+
+    form.addEventListener('input', (event) => {
+      event.target.setCustomValidity('');
+      statusLine.textContent = '';
+      manual.hidden = true;
+    });
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const text = markdown();
+      if (!text) return;
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
+      link.download = filename();
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+      statusLine.textContent = 'Check your downloads for ' + link.download;
+    });
+    document.getElementById('copy').addEventListener('click', async () => {
+      const text = markdown();
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        statusLine.textContent = 'Markdown copied. Paste it into ' + filename();
+      } catch {
+        statusLine.textContent = 'Your browser blocked clipboard access. Copy the text below.';
+        manual.value = text;
+        manual.hidden = false;
+        manual.select();
+      }
+    });
+  </script>
+</body>
+</html>

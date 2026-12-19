@@ -1,0 +1,35 @@
+title: treeyeert
+email: treeyeert@gmail.com
+repository: SevenTianyu/SevenTianyu.github.io
+url: https://seventianyu.github.io
+baseurl: ""
+theme: null
+markdown: kramdown
+exclude:
+  - README.md
+  - scripts
+  - templates
+  - dist
+  - test
+  - node_modules
+  - package.json
+  - package-lock.json
+  - vendor
+
+# These plugins ship with GitHub Pages. A plain .md file needs no YAML.
+optional_front_matter:
+  enabled: true
+  remove_originals: true
+titles_from_headings:
+  enabled: true
+  strip_title: true
+
+defaults:
+  - scope:
+      path: content
+      type: pages
+    values:
+      layout: article
+      section: writing
+      category: Essays
+      render_with_liquid: false

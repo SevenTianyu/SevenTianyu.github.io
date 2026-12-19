@@ -1,0 +1,15 @@
+{
+  "name": "treeyeert-writing",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "new": "node scripts/new.mjs",
+    "mountain": "node scripts/mountain.mjs",
+    "test": "node --test"
+  }
+}

@@ -1,0 +1,52 @@
+{% assign posts = site.pages | where: "layout", "article" | where_exp: "item", "item.draft != true" | sort: "name" %}
+{% if posts.size > 0 %}
+  {% comment %}
+    Sort editor timestamps and YYYY-MM-DD filenames together, newest first.
+    Pad the sort keys so plain filenames break ties consistently.
+  {% endcomment %}
+  {%- capture keys -%}
+    {%- for post in posts -%}
+      {%- assign rank = post.order | default: 0 | plus: 0 -%}
+      {%- assign prefix = post.name | slice: 0, 10 -%}
+      {%- assign first_dash = prefix | slice: 4, 1 -%}
+      {%- assign second_dash = prefix | slice: 7, 1 -%}
+      {%- if rank == 0 and first_dash == '-' and second_dash == '-' -%}
+        {%- assign rank = prefix | date: '%s' | times: 1000 -%}
+      {%- endif -%}
+      {{- rank | prepend: '000000000000000' | slice: -15, 15 -}}:{{- forloop.index0 | prepend: '00000000' | slice: -8, 8 -}}|
+    {%- endfor -%}
+  {%- endcapture -%}
+  {% assign sorted = keys | split: '|' | sort | reverse %}
+  {% assign count = include.limit | default: posts.size %}
+  {% if include.limit %}
+    <section aria-labelledby="recent">
+      <div class="list-heading">
+        <h2 id="recent">Recent writing</h2>
+        <a href="writing.html">All posts <span aria-hidden="true">→</span></a>
+      </div>
+  {% else %}
+    <div class="filters" role="group" aria-label="Filter by category" hidden>
+      <button type="button" aria-pressed="true" value="All">All</button>
+      {% assign categories = 'Essays,Books,Tech' | split: ',' %}
+      {% for category in categories %}
+        <button type="button" aria-pressed="false" value="{{ category }}">{{ category }}</button>
+      {% endfor %}
+    </div>
+  {% endif %}
+  <ul class="post-list">
+    {% for key in sorted limit:count %}
+      {% assign index = key | split: ':' | last | plus: 0 %}
+      {% assign post = posts[index] %}
+      {% assign category = post.category | default: 'Essays' %}
+      <li data-category="{{ category | escape }}">
+        <a href="{{ post.url | remove_first: '/' | escape }}">
+          <span class="post-title">{% include title.html item=post %}</span>
+          <span class="category">{{ category | escape }}</span>
+        </a>
+      </li>
+    {% endfor %}
+  </ul>
+  {% if include.limit %}</section>{% else %}<p class="empty" hidden>No posts in this category yet.</p>{% endif %}
+{% elsif include.limit == nil %}
+  <p class="empty">No posts yet.</p>
+{% endif %}
