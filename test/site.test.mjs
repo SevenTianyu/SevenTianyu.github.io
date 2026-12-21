@@ -161,6 +161,19 @@ test('GitHub Pages renders uploaded Markdown, images, and only published posts',
       return route.fulfill({ path: join(cwd, 'dist', path) });
     });
     await page.goto('https://site.test/writing.html#Essays');
+    const checkUnderline = async animated => {
+      const line = await page.locator('.filters').evaluate(async group => {
+        const style = getComputedStyle(group, '::after');
+        const duration = parseFloat(style.transitionDuration);
+        await Promise.all(group.getAnimations({ subtree: true }).map(animation => animation.finished));
+        const button = group.querySelector('[aria-pressed="true"]').getBoundingClientRect();
+        const center = group.getBoundingClientRect().left + new DOMMatrix(style.transform).m41 + parseFloat(style.width) / 2;
+        return { duration, offset: center - (button.left + button.width / 2) };
+      });
+      assert.equal(line.duration > 0, animated);
+      assert.ok(Math.abs(line.offset) < 1, 'Underline is centered on the selected category');
+    };
+    await checkUnderline(false);
     const visible = page.locator('.post-list li:visible time');
     const order = () => visible.evaluateAll(nodes => nodes.map(node => node.dateTime));
     const newest = page.getByRole('radio', { name: 'Newest first' });
@@ -181,9 +194,12 @@ test('GitHub Pages renders uploaded Markdown, images, and only published posts',
     assert.match(page.url(), /writing\.html#Essays$/);
     await page.locator('button[value="Tech"]').tap();
     await page.locator('button[value="Tech"][aria-pressed="true"]').waitFor();
+    await checkUnderline(true);
     await page.locator('label[for="oldest"]').tap();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goBack();
     assert.ok(await newest.isChecked());
+    await checkUnderline(false);
     assert.deepEqual(await order(), days);
     await page.goForward();
     assert.ok(await page.getByRole('radio', { name: 'Oldest first' }).isChecked());

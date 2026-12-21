@@ -51,7 +51,7 @@ button {
 }
 .masthead nav a, .filters button { position: relative; padding: 10px 0; }
 [aria-current], [aria-pressed="true"] { color: var(--ink); font-weight: 500; }
-[aria-current]::after, [aria-pressed="true"]::after {
+[aria-current]::after, .filters::after {
   content: "";
   position: absolute;
   left: 50%;
@@ -61,6 +61,12 @@ button {
   background: var(--underline);
   border-radius: 60% 35% 50% 30%;
   transform: translateX(-50%) rotate(-3deg);
+  pointer-events: none;
+}
+.filters { position: relative; }
+.filters::after {
+  left: 0;
+  transform: translateX(calc(var(--filter-center, 0px) - 50%)) rotate(-3deg);
 }
 .colophon {
   margin: 62px 0 46px;
@@ -319,7 +325,7 @@ article:has(.appendix) + .article-nav { margin-top: 0; }
 }
 @media (prefers-reduced-motion: no-preference) {
   a, button, summary, .date-sort label { transition: color .17s; }
-  .sort-marker { transition: transform .26s cubic-bezier(.22, 1, .36, 1); }
+  .sort-marker, .filters.sliding::after { transition: transform .26s cubic-bezier(.22, 1, .36, 1); }
   .date-sort label::before { transition: transform .18s, margin-left .2s ease-out; }
   .trail, .halo { transition: stroke-width .2s, opacity .2s; }
 }

@@ -37,13 +37,24 @@ if (sort && rows.length) {
   sort.hidden = false;
 }
 
-function showCategory() {
+// Measure the labels so the same stroke follows any font or screen width.
+function placeUnderline(animate = false) {
+  const active = filters.querySelector('[aria-pressed="true"]').getBoundingClientRect();
+  const center = active.left + active.width / 2 - filters.getBoundingClientRect().left;
+  const next = center + 'px';
+  if (filters.style.getPropertyValue('--filter-center') === next) return;
+  filters.classList.toggle('sliding', animate);
+  filters.style.setProperty('--filter-center', next);
+}
+
+function showCategory(event) {
   const selected = buttons.find(button => encodeURIComponent(button.value) === location.hash.slice(1)) || buttons[0];
   for (const button of buttons) button.setAttribute('aria-pressed', String(button === selected));
   for (const row of rows) {
     row.hidden = selected !== buttons[0] && row.dataset.category !== selected.value;
   }
   document.querySelector('.empty').hidden = rows.some(row => !row.hidden);
+  placeUnderline(Boolean(event));
 }
 
 for (const button of buttons) {
@@ -53,6 +64,12 @@ if (filters) {
   // Back/Forward may change the sort query and category together without a hashchange.
   window.addEventListener('popstate', showCategory);
   window.addEventListener('hashchange', showCategory);
-  showCategory();
   filters.hidden = false;
+  showCategory();
+  if ('ResizeObserver' in window) {
+    const observer = new ResizeObserver(() => placeUnderline());
+    for (const element of [filters, ...buttons]) observer.observe(element);
+  } else {
+    window.addEventListener('resize', () => placeUnderline());
+  }
 }
