@@ -1,0 +1,24 @@
+:root {
+  color-scheme: dark;
+  --paper: #192431;
+  --ink: #edece5;
+  --blue: #a9c8ed;
+  --copy: #c5cfd9;
+  --muted: #aebdcd;
+  --category: #a0b0c3;
+  --rule: #455467;
+  --hairline: #324153;
+  --accent: #ff9d75;
+  --underline: #f68558;
+  --selection: #434e60;
+  --code: #233243;
+  --track: #101c28;
+  --thumb: #304155;
+}
+.signature path { stroke: var(--blue); }
+.signature circle { fill: var(--underline); }
+.mountain .contours { stroke: #95b9df; }
+.mountain [stroke="#fcfbf6"] { stroke: var(--paper); }
+.mountain .trail, .mountain .halo { stroke: var(--underline); }
+.mountain [fill="#fcfbf6"] { fill: var(--paper); stroke: var(--underline); }
+.mountain .halo + circle { fill: var(--underline); stroke: var(--paper); }

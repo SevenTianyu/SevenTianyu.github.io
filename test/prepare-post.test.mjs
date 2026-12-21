@@ -9,7 +9,7 @@ function fixture(t) {
   const cwd = mkdtempSync(resolve('.test-prepare-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   for (const file of ['write.html', 'writer/lib/post-files.mjs', 'scripts/prepare-post.mjs', 'scripts/new.mjs',
-    'scripts/social-images.cjs', 'assets/logo.svg', 'assets/mountain.svg']) {
+    'scripts/social-images.cjs', '_includes/logo.svg', 'assets/mountain.svg']) {
     mkdirSync(dirname(join(cwd, file)), { recursive: true });
     copyFileSync(file, join(cwd, file));
   }

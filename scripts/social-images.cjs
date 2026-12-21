@@ -4,7 +4,7 @@ const { readFileSync, mkdirSync, writeFileSync } = require('node:fs');
 const { dirname, join } = require('node:path');
 
 const assets = join(__dirname, '../assets');
-const logo = readFileSync(join(assets, 'logo.svg'), 'utf8');
+const logo = readFileSync(join(__dirname, '../_includes/logo.svg'), 'utf8');
 const mountain = readFileSync(join(assets, 'mountain.svg'), 'utf8');
 const output = join(assets, 'social');
 

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -100,7 +101,13 @@ test('GitHub Pages renders uploaded Markdown, images, and only published posts',
   }
   assert.equal(existsSync(join(cwd, 'dist/content/hidden.html')), false);
   const plain = read('content/plain.html');
-  assert.match(plain, /Content-Security-Policy" content="script-src 'none'/);
+  const theme = readFileSync(join(cwd, '_includes/theme.js'), 'utf8').replace(/\r\n?/g, '\n');
+  const digest = createHash('sha256').update(theme).digest('base64');
+  assert.deepEqual([...plain.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match => match[1]), [theme]);
+  assert.ok(plain.includes('http-equiv="Content-Security-Policy" content="script-src \'sha256-' + digest
+    + '\'; object-src \'none\'; base-uri \'none\'; form-action \'none\'; frame-src \'none\'"'));
+  assert.match(plain, /media="\(prefers-color-scheme: dark\)"/);
+  assert.match(read('assets/logo.svg'), /^<svg /);
   assert.match(plain, /<h1>\s*Plain upload\s*<\/h1>/);
   // Inspect the bot-visible source, without executing scripts.
   function socialTags(html) {
@@ -149,7 +156,7 @@ test('GitHub Pages renders uploaded Markdown, images, and only published posts',
   assert.equal(readFileSync(join(cwd, 'dist/content/dot.png'), 'base64'), png);
   assert.match(read('content/four.html'), /<details class="appendix">\s*<summary>Experiment appendix<\/summary>\s*<p>Results<\/p>/);
 
-  await t.test('Switch date order by keyboard and touch without losing the category', {
+  await t.test('Switch sort order, category and reading theme by keyboard and touch', {
     skip: !process.env.CHROMIUM_PATH
   }, async t => {
     const { chromium } = await import('playwright');
@@ -204,6 +211,25 @@ test('GitHub Pages renders uploaded Markdown, images, and only published posts',
     await page.goForward();
     assert.ok(await page.getByRole('radio', { name: 'Oldest first' }).isChecked());
     assert.equal(await page.locator('button[value="Tech"]').getAttribute('aria-pressed'), 'true');
+
+    const checkTheme = async (theme, manual) => {
+      await page.waitForFunction(mode => document.documentElement.dataset.theme === mode, theme);
+      assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme), theme);
+      assert.equal(await page.locator('#theme-reset').isVisible(), manual);
+      const next = theme === 'dark' ? 'light' : 'dark';
+      assert.equal(await page.locator('#theme-toggle').getAttribute('aria-label'), 'Switch to ' + next + ' mode');
+    };
+    await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+    await checkTheme('dark', false);
+    await page.locator('#theme-toggle').tap();
+    await checkTheme('light', true);
+    assert.match(page.url(), /\?sort=oldest#Tech$/);
+    await page.goto('https://site.test/content/plain.html');
+    await checkTheme('light', true);
+    await page.locator('#theme-reset').tap();
+    await checkTheme('dark', false);
+    await page.emulateMedia({ colorScheme: 'light' });
+    await checkTheme('light', false);
   });
 });
 

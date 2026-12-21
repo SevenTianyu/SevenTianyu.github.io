@@ -1,4 +1,3 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 58 47">
-  <path d="M3 17 Q16 12 31 12 M23 4 C18 10 7 29 12 30 C15 32 24 24 29 16 C20 34 29 32 41 15 C35 28 27 46 17 43 C9 40 26 30 46 26" fill="none" stroke="#183865" stroke-width="3.25" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="51" cy="27" r="2.7" fill="#dd5b34"/>
-</svg>
+---
+---
+{% include logo.svg %}

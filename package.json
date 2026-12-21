@@ -10,7 +10,8 @@
     "build": "node scripts/build.mjs",
     "new": "node scripts/new.mjs",
     "mountain": "node scripts/mountain.mjs",
-    "test": "node scripts/writer-csp.mjs --check && node --test test/site.test.mjs",
+    "test": "node scripts/writer-csp.mjs --check && node scripts/theme-csp.mjs --check && node --test test/site.test.mjs",
+    "theme:csp": "node scripts/theme-csp.mjs",
     "writer:csp": "node scripts/writer-csp.mjs",
     "test:publish": "node scripts/check-publishing.cjs && node --test test/prepare-post.test.mjs",
     "social": "node scripts/social-images.cjs"
