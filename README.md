@@ -12,7 +12,7 @@ After `npm run build`, run `node scripts/check-post.mjs Original.md` to verify a
 
 ## English and Chinese editions
 
-The public site has two sets of static pages. The original English links still work. [中文](https://seventianyu.github.io/zh/) opens the Chinese edition. Use **中文** or **EN** in the header to switch between paired pages, including the same article. Links keep the current language as you browse. The Writing page also carries over the category and sort order.
+The public site has two sets of static pages. The original English links still work. [中文](https://seventianyu.github.io/zh/) opens the Chinese edition. Use the **文 A** icon beside the theme button to switch between paired pages, including the same article. Hover over it or focus it with the keyboard to see the destination language. The Writing page also carries over the category and sort order.
 
 The [online writer](https://treeyeert-writer.vercel.app/) groups the two versions under one file name. Choose **English** or **中文** to write, paste images, import Markdown and edit the link preview for that language. Switch tabs without leaving the editor. The two texts are independent. Provide your own translation or ask the publishing skill to prepare one. The writer keeps the tabs in memory until you leave. **Download** and **Copy** apply to the selected tab.
 

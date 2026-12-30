@@ -48,34 +48,47 @@ button {
 }
 .masthead { height: 100px; }
 .signature svg { display: block; width: 54px; height: auto; }
-.masthead nav { align-items: center; }
+.masthead nav { --nav-gap: 30px; align-items: center; }
 .masthead nav, .filters:not([hidden]) {
   display: flex;
-  gap: 30px;
+  gap: var(--nav-gap, 30px);
   font-size: 15px;
   color: var(--muted);
 }
 .masthead nav a, .filters button { position: relative; padding: 10px 0; }
+.masthead nav .language, #theme-toggle {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  color: var(--blue);
+  border-radius: 50%;
+  -webkit-tap-highlight-color: transparent;
+}
 .masthead nav .language {
   display: grid;
   place-items: center;
-  min-height: 44px;
-  min-width: 40px;
   padding: 0;
-  margin-inline: -6px;
-  color: var(--blue);
-  font-size: 14px;
-  font-weight: 500;
-  letter-spacing: .04em;
+  margin-inline-start: -4px;
 }
 .language::before {
   content: "";
   position: absolute;
-  left: -9px;
+  left: calc(8px - var(--nav-gap) / 2);
   height: 1em;
   border-left: 1px solid var(--rule);
 }
-.masthead nav .language:hover { color: var(--accent); }
+.language span {
+  position: absolute;
+  top: calc(100% + 3px);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-3px);
+}
+.language:focus-visible { outline-offset: -2px; }
+.language:focus-visible span { transform: none; opacity: 1; }
 [aria-current], [aria-pressed="true"] { color: var(--ink); font-weight: 500; }
 [aria-current]::after, .filters::after {
   content: "";
@@ -104,15 +117,9 @@ button {
   letter-spacing: -.025em;
 }
 
-/* The sun and moon share the orange detail of the signature. */
-#theme-toggle {
-  width: 44px;
-  height: 44px;
-  margin-inline: -10px;
-  border-radius: 50%;
-  color: var(--blue);
-  -webkit-tap-highlight-color: transparent;
-}
+/* Keep the two icons together, with separate 44px touch targets. */
+#theme-toggle { margin-inline: -10px; }
+.language + #theme-toggle { margin-inline-start: calc(4px - var(--nav-gap)); }
 :root[data-theme] #theme-toggle[hidden] { display: block; visibility: hidden; }
 #theme-toggle svg { display: block; margin: auto; }
 #theme-toggle g { transform-origin: 14px 14px; }
@@ -398,7 +405,8 @@ html:lang(zh) .prose td { overflow-wrap: normal; }
 html:lang(zh) .date-sort label { min-width: 5em; }
 
 @media (hover: hover) {
-  #theme-toggle:hover { background: var(--code); }
+  .language:hover, #theme-toggle:hover { background: var(--code); }
+  .language:hover span { transform: none; opacity: 1; }
   #theme-reset:hover { color: var(--accent); }
   a:hover, button:hover, .prose a:hover, .appendix summary:hover { color: var(--accent); }
   .date-sort label:hover { color: var(--accent); }
@@ -407,7 +415,8 @@ html:lang(zh) .date-sort label { min-width: 5em; }
 }
 @media (prefers-reduced-motion: no-preference) {
   :root { transition: background-color .24s ease, color .22s ease; }
-  #theme-toggle { transition: background-color .18s, color .2s; }
+  .masthead nav .language, #theme-toggle { transition: background-color .18s, color .2s; }
+  .language span { transition: opacity .16s, transform .18s; }
   #theme-toggle g { transition: transform .32s cubic-bezier(.22, 1, .36, 1), opacity .2s; }
   a, button, summary, .date-sort label { transition: color .17s; }
   .sort-marker, .filters.sliding::after { transition: transform .26s cubic-bezier(.22, 1, .36, 1); }
@@ -423,10 +432,9 @@ html:lang(zh) .date-sort label { min-width: 5em; }
 @media (max-width: 699.98px) {
   body { width: calc(100% - 46px); }
   .masthead { height: 75px; }
-  .masthead nav { font-size: 14px; gap: clamp(14px, 4.8vw, 22px); }
-  .language::before { left: -4px; }
-  .masthead nav .language { font-size: 13px; }
-  #theme-toggle svg { width: 23px; height: 23px; }
+  .masthead nav { font-size: 14px; --nav-gap: clamp(14px, 4.8vw, 22px); }
+  .language + #theme-toggle { margin-inline-start: calc(-1 * var(--nav-gap)); }
+  .language svg, #theme-toggle svg { width: 23px; height: 23px; }
   .signature svg { width: 45px; }
   .introduction { display: block; min-height: 0; margin: 17px 0 32px; }
   #greeting { font-size: clamp(28px, 9.23vw, 36px); }
@@ -459,8 +467,7 @@ html:lang(zh) .date-sort label { min-width: 5em; }
 }
 @media (max-width: 364.98px) {
   body { width: calc(100% - 36px); }
-  .masthead nav { gap: 12px; font-size: 13px; }
-  .masthead nav .language { margin-inline-end: 0; }
+  .masthead nav { --nav-gap: 12px; font-size: 13px; }
   .language::before { display: none; }
   #theme-reset:not([hidden]) { font-size: 13px; }
   .date-sort label { min-width: 5.6em; }

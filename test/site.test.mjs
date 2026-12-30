@@ -287,8 +287,14 @@ test('GitHub Pages renders uploaded Markdown, images, and only published posts',
     await page.emulateMedia({ colorScheme: 'light' });
     await checkTheme('light', false);
     await page.goto('https://site.test/writing.html?sort=oldest#Tech');
+    const language = page.getByRole('link', { name: '切换到中文' });
+    assert.equal(await language.locator('svg[aria-hidden="true"]').count(), 1);
+    const icon = await language.boundingBox();
+    const theme = await page.locator('#theme-toggle').boundingBox();
+    assert.ok(icon.width >= 44 && icon.height >= 44 && icon.x + icon.width <= theme.x);
     await page.locator('.language').tap();
     await page.waitForURL('https://site.test/zh/writing.html?sort=oldest#Tech');
+    assert.equal(await page.getByRole('link', { name: 'Switch to English' }).count(), 1);
     assert.equal(await page.locator('button[aria-pressed=true]').innerText(), '技术');
     assert.ok(await page.getByRole('radio', { name: '最早在前' }).isChecked());
     await page.locator('button[value="Essays"]').tap();
