@@ -1,15 +1,59 @@
 ---
-title: "Six Lines of Python Beat a Neural Network. Where Did the 52 Come From?"
+title: "Can Codex Write an Acrobot Controller That Beats a DQN?"
 category: Tech
 order: 1798619601395
 date: "2026-12-30"
-description: "I swept one constant in an Acrobot controller from 0 to 75. The value Codex picked tied for first. With 10% more torque it came dead last."
-image: "/assets/social/Six_Lines_of_Python_Beat_a_Neural_Networ-b0f07fb0e024.png"
-image_alt: "Six lines. Why 52? On standard Acrobot, Python averaged 69.66 steps and the DQN 77.29 over the same 1,024 starts. An orange trail crosses blue contour lines."
+description: "My 2,007-byte Python controller beat a DQN by 12.36 steps on average. With one link 20% lighter, it lost by 10.18 over the same 100 starts."
+image: "/assets/social/Six_Lines_of_Python_Beat_a_Neural_Networ-7f11ba57de59.png"
+image_alt: "2,007 bytes vs. a DQN. Over 1,600 Acrobot runs, the Python controller averaged 77.16 steps and the DQN averaged 79.58. An orange trail crosses blue contour lines."
 published: true
 ---
 
-If I came across this in a pull request, I'd leave one comment on line four.
+I had Codex write a controller for a double pendulum. The whole thing, coefficients and all, fits in **2,007 bytes** of Python. I picked 100 starting positions and ran both my program and a pretrained [deep Q-network (DQN)](https://huggingface.co/sb3/dqn-Acrobot-v1) from each one. My program finished 12.36 steps sooner on average.
+
+Then I made the second link 20% lighter.
+
+Same program, same DQN, same 100 starts. This time the DQN won by 10.18 steps on average.
+
+The pendulum is [Acrobot](https://gymnasium.farama.org/environments/classic_control/acrobot/), a classic control problem in reinforcement learning. Picture an arm hanging at your side. The shoulder swings freely. The only motor is at the elbow. At each step you can apply torque in either direction or let the arm coast. Draw a line one link length above the shoulder. How quickly can you swing the hand over it? A timeout costs 500 steps.
+
+I wanted to try an idea Jiayi Weng calls Heuristic Learning (HL). Have Codex write a function that controls the arm. Run a batch of trials, show it where the function falls short, and let it edit the code. By the time we race the DQN, the Python function is on its own. No calls to Codex, no simulating the next few moves.
+
+I also varied the strength of the motor and the probability of losing a command on any given step. Here are the mean step counts. Lower is better.
+
+| Test | Python | DQN |
+|:---|---:|---:|
+| Standard arm | **65.56** | 77.92 |
+| Eight fixed settings | **77.16** | 79.58 |
+| Random settings | 77.34 | 77.39 |
+| Second link 20% lighter | 75.92 | **65.74** |
+{: style="overflow-wrap:normal"}
+
+I keep coming back to those middle two rows. Take eight combinations of motor strength and command loss we'd tried before, give us fresh starts, and **the program saves 2.42 steps per run, about 3%**. Draw those two numbers at random before each run and the gap shrinks to 0.05 steps. Too close to call.
+
+Developing that 2,007-byte version alone took about 5.72 million simulated runs. What did we learn in all that time?
+
+**One line of arithmetic can pick a direction. What's worth learning is when to overrule it.**
+
+## What changes when you learn?
+
+Weng gives a number of examples in [Learning Beyond Gradients](https://trinkle23897.github.io/learning-beyond-gradients/) and [Beating Neural Nets with Code](https://trinkle23897.github.io/beating-neural-nets/). For Acrobot, a good way to see how HL works is to ask what changes after a batch of trials.
+
+When you train a DQN, you use the states, actions and rewards from those trials to update the network weights. In HL the feedback goes to a coding agent. It can edit the function that controls the arm. It can also edit the program that *finds* that function.
+
+Say I ask Codex to change a 3 to a 4 in a formula and see if that saves a couple of steps. It could just as well write a loop and try a few thousand sets of coefficients. Suppose the hand still falls just short of the line on a few runs. We could save a snapshot just before each near miss, try pushing both ways, and see what the exceptions have in common. Maybe the formula needs an `if`.
+
+Now, did adding that `if` break any of the runs that used to work? Run them again. The results tell the agent what to try next. That whole process is the learning in HL.
+
+## How far can six lines of Python get us?
+
+What would you try first?
+
+I'd start with the way you pump a swing. Whichever way the elbow is already turning, give it a push in that direction. On the standard arm that got us over the line in 1,020 out of 1,024 runs and averaged 90.12 steps. The DQN averaged 77.29.
+
+We also know how fast the shoulder is turning and the angle between the two links. Codex tried 7,875 sets of coefficients on a handful of these quantities and their products. The expression that came out of the search is on line three below. Using just that line to pick the direction brought the average down to 73.95 steps.
+
+Lines four and five got it down to 69.66. Here's that entire version, all 178 bytes of it.
 
 <pre style="padding:.85em .75em;line-height:1.45"><code style="font-size:clamp(9px,2.96vw,16px);letter-spacing:-.02em">def action(obs, t):
     _, s, d, _, u, v = map(float, obs)
@@ -19,71 +63,53 @@ If I came across this in a pull request, I'd leave one comment on line four.
     return 1+a
 </code></pre>
 
+Here `u` and `v` are the angular velocities of the shoulder and elbow. The sine of the upper arm's angle from straight down is `s`, and the cosine of the relative angle at the elbow is `d`. Line three picks a direction. Lines four and five can reverse it.
+
+If this were a pull request, I'd leave one comment on line four.
+
 > Where did 52 come from?
 
-This is the entire policy Codex wrote for [Acrobot](https://gymnasium.farama.org/environments/classic_control/acrobot/). It's 178 bytes of Python, including the trailing newline. From the same 1,024 starting positions, it took an average of 69.66 steps to solve the task. A pretrained [deep Q-network](https://huggingface.co/sb3/dqn-Acrobot-v1) took 77.29.
+To come up with that rule, Codex had the simulator look a few steps ahead for cases where reversing the torque would get the hand over the line sooner. It fit a small decision tree to those examples. The tree kept splitting on the same two quantities, `a*v` and `d`.
 
-I tried every integer from 0 to 75 in place of 52. It tied for first. I gave the motor 10% more torque and ran the sweep again.
+I could make sense of those. The more negative `a*v` is, the harder the proposed torque would brake the elbow. A value of `d` near −1 means the arm is almost folded in half. So late in a run, if we're about to brake hard and the arm isn't folded too tightly, reverse the torque.
 
-**52 came dead last.**
-
-I got into this after reading two posts by Jiayi Weng, [Learning Beyond Gradients](https://trinkle23897.github.io/learning-beyond-gradients/) and [Beating Neural Nets with Code](https://trinkle23897.github.io/beating-neural-nets/). Give a coding agent a task, have it write a program that does the job, let it watch the program fail, and have it edit the code. The author calls this Heuristic Learning, or HL.
-
-I barely gave the first item on the list of advantages of HL a second thought. Of course a policy written in code would be easier to explain. Hand me a file full of neural network weights and six lines of Python and ask me which one I'd rather review.
-
-Then I tried to answer my own review comment.
-
-## How much can you get out of brute force?
-
-Acrobot is a two-link pendulum. Think of an arm hanging at your side. The shoulder swings freely and the only motor is at the elbow. You can apply torque in either direction or leave the motor off. The goal is to swing the tip more than one link length above the shoulder in as few steps as possible. A timeout costs 500 steps.
-
-I'd start by trying to pump a swing. Whichever way the elbow is already turning, give it a push in that direction. That worked from 1,020 of the 1,024 starts and averaged 90.12 steps.
-
-That policy uses just one number, the angular velocity of the elbow, `v`. The shoulder has an angular velocity too, `u`. We also know the angles. In the code, `s` is the sine of the upper arm's angle from straight down, and `d` is the cosine of the elbow angle relative to the upper arm.
-
-Codex tried 7,875 sets of coefficients on a few of these variables and their products. The winning expression is on line three. On its own, that line averaged 73.95 steps. We were already ahead of the DQN.
-
-Lines four and five saved a further 4,400 steps across the 1,024 runs. The useful bit here is `a*v`. When it's negative, the proposed torque would brake the elbow. So late in a run, if we're about to brake hard and the arm isn't folded too tightly, we flip the sign of the torque.
-
-How late is late? Codex tried nine thresholds for time, twelve for braking and fourteen for the angle. That's 1,512 combinations. Here are all nine values it tried for time.
+How late is late? Codex tried nine thresholds for time, twelve for braking and fourteen for the angle. That's 9 × 12 × 14 = 1,512 combinations. Here are all nine values it tried for time.
 
 <pre style="padding:.7em .85em"><code style="font-size:clamp(11px,3.55vw,16px)">52, 54, 55, 56, 57, 58, 59, 60, 63</code></pre>
 
-We'd hit the edge of the search space. We'd never even tried 51.
+52 was the smallest number on the list. We'd never even tried 51.
+
+I went back and tried all 76 integers from 0 to 75, keeping the other two thresholds fixed. Then I gave the motor 10% more torque and repeated the sweep on the same 1,024 starts.
 
 ![Mean steps as the threshold varies from 0 to 75. At 52, the policy averages 69.66 steps with standard torque and 88.25 with 10% more torque.](/assets/articles/acrobot/sweep-en.png)
 
-I made this plot while writing the post. I varied the 52 in `t >= 52`, keeping the other two thresholds fixed. Both curves use the same 1,024 starts. The counter starts at zero.
+**52 went from tied for first to dead last.**
 
-The flat stretch at the bottom of the blue curve is worth a closer look. Pick any integer from 51 through 56 and you get identical finish times, run for run. I checked the other two clauses of the `if`. At times 51 through 55, they never once held simultaneously.
+With the standard motor, pick any integer from 51 through 56 and you get identical finish times, run for run. I checked the other two clauses of the `if`. At times 51 through 55, they never once held simultaneously.
 
-On the orange curve, the best thresholds were 19 through 23, at 71.32 steps. Keeping 52 cost us 88.25 steps. The unmodified DQN needed 61.22.
+With the stronger motor, the best thresholds were 19 through 23, at 71.32 steps. With the threshold still at 52, the arm took 88.25 steps on average. The unmodified DQN needed 61.22.
 
 I'd set out to document a constant. By now I wanted to get rid of the clock.
 
-## Can we throw away the simulator, too?
+## Learning when to reverse the torque
 
-We know the equations of motion. Why guess when to reverse the torque if we can try both directions and see what happens?
+The counter `t` starts at zero, so the first chance to override line three comes on move 53. With a different motor, the right moment could be long gone by then. Why not just look at what the arm is doing?
 
-Codex wrote a little planner. Once the arm has enough energy, look up to ten steps ahead. Try both initial directions and vary the timing of a single optional switch. If a sequence clears the line sooner, execute the first move of that sequence. Replan on the next step.
+I tried something extravagant. We know the equations of motion. Once the arm has built up some energy, we can simulate a few ways the next ten steps might play out. Try both initial directions and vary the timing of a single optional switch. Of the sequences that clear the line, pick the quickest and execute just its first move. Replan on the next step.
 
-I tried four torque settings, 78%, 94%, 106% and 122% of normal. At each setting I ran one version where every command got through and another where each command had an 8% chance of being replaced by zero torque. Each of 160 starts got all eight treatments.
+I set the motor to 78%, 94%, 106% and 122% of its usual torque. At each setting I ran one test where every command got through and another where each command had an 8% chance of being replaced by zero torque. I used the same 160 starts in all eight tests.
 
-| Policy | Mean steps |
-|:---|---:|
-| Six lines of Python | 92.14 |
-| DQN | 80.86 |
-| Ten-step lookahead | **72.00** |
+Six lines of Python took 92.14 steps on average. The DQN took 80.86. The planner with ten steps of lookahead took just **72.00**.
 
-There's a fairly substantial omission in that last row. To take 72 steps in the environment the planner took another 952 in simulation, on average. If we're handing out free copies of the environment at decision time, the DQN should get some too.
+One catch. To take those 72 steps, the planner took another 952 in simulation, on average.
 
-For the next round I wanted a policy that could run without a simulator and fit in 2 KiB, parameters included.
+I gave myself two constraints. The controller had to fit in 2 KiB, and it couldn't simulate a single step at decision time. Could we do the work of those 952 steps during development?
 
-We could still afford to be extravagant during development. We collected 5,000 demonstrations from a planner with ten steps of lookahead. At each step we also asked line three what it would do. The two disagreed on just 9,228 out of 360,266 decisions.
+I had the planner demonstrate 5,000 runs. At every step, I also asked line three of the little Python function what it would do. Out of 360,266 decisions, the two disagreed just 9,228 times.
 
-Copy and paste line three and you've got 97.44% imitation accuracy. So much for that metric.
+If the test were imitation accuracy, I could copy and paste line three and score 97.44%.
 
-We fit a logistic regression to predict when to override line three. Then we spent 24 rounds tweaking coefficients and thresholds, selecting on how quickly the arm actually finished. Here's the decision in shorthand.
+So we kept line three. The interesting problem was spotting the other 2.56%. We fit a logistic regression to predict when to reverse the torque, then spent 24 rounds tweaking coefficients and thresholds, selecting on how quickly the arm actually finished. Here's the decision in shorthand.
 
 ```python
 if e >= 21.8 and d < 0.13:
@@ -91,25 +117,33 @@ if e >= 21.8 and d < 0.13:
         a = -a
 ```
 
-Here `e` estimates the mechanical energy. The 28 entries of `z` include the height and upward velocity of the tip, an estimate of the motor torque and a constant 1. Form all pairwise products, including squares, and you get 28 × 29 / 2 = 406 terms. Their weighted sum is `score`.
+Here `e` estimates the mechanical energy. The entries of `z` include the height and upward velocity of the tip and an estimate of the motor torque from successive observations. Counting a constant 1, there are 28 numbers. Form all pairwise products, including squares, and you get 406 terms. Their weighted sum is `score`.
 
-The resulting Python file is 2,007 bytes. A good chunk of it is 406 signed 16-bit integers. Quite a bit of machinery to replace a clock.
+With all 406 coefficients tucked into the Python file, we were at 2,007 bytes. That's the program in the opening table. The decision to reverse the torque finally had no `t` in it.
 
-We froze the code and ran the same eight conditions from 200 fresh starts. Both policies lost commands on exactly the same steps. Both finished all 1,600 runs. The program averaged **77.16 steps** to the DQN's **79.58**. The mean saving was 2.42 steps, with a 95% paired bootstrap interval of 1.43 to 3.36, resampling by starting position.
+## Would it still win from fresh starts?
+
+I froze the program and ran the same eight settings from 200 new starts. In each run the program and the DQN lost commands on exactly the same steps.
+
+Both finished all 1,600 runs. The program averaged 77.16 steps to the DQN's 79.58. **We saved 2.42 steps per run, about 3%.** The 95% confidence interval for the saving was 1.43 to 3.36 steps, using a paired bootstrap over starting positions.
 
 ![The program finished sooner on average in seven of eight conditions. At 106% torque with no dropped commands, the DQN was faster by 5.55 steps.](/assets/articles/acrobot/races-en.png)
 
-Two qualifications to that win. First, a 2,007-byte file tells you very little about the cost of producing it. The final development round alone took about 5.72 million runs, 223 million state transitions and another 33.74 million steps of lookahead. We used one public Stable-Baselines3 checkpoint for the DQN. We didn't retrain it on a matching budget.
+That's a result about how many steps it takes to swing the arm up. We had the equations of motion and those 5.72 million development runs. For the DQN I used one public Stable-Baselines3 checkpoint trained on the standard arm. I didn't retrain it on a matching budget. I can't tell you which approach would take less compute.
 
-Second, we knew those eight settings. I tried drawing the torque and drop probability uniformly from the same ranges, once per run, on another 100 starts. The program averaged 77.34 steps, the DQN 77.39. I'd call that a wash.
+The starts were new, but I'd seen those eight settings in the previous round. Would I still bet on my program if you showed up with a motor at 103% torque and a connection that dropped 3% of the commands?
 
-## What did the override buy us?
+I took another 100 starts. Before each run I drew the torque uniformly from 78% to 122% of normal and the drop probability uniformly from 0 to 8%. Both stayed fixed for the duration of that run.
 
-Take out the entire `if` and rerun those 1,600 trials. The mean goes from 77.16 steps to 92.21. I'd keep the branch.
+77.34 steps against 77.39. The program came out ahead by 0.05 steps, with a 95% confidence interval stretching from 4.87 steps behind to 4.37 steps ahead. **I couldn't pick a winner from those 100 runs.**
 
-What I'd like to know in a code review is a little more specific. **Was it a good idea to take that branch this time?**
+## I can read the branch. Can I explain it?
 
-Here's a run that should make the arithmetic easy. Torque was at 94%, every command got through, and the program executed `a = -a` exactly once, on move 59. With the branch, it finished in 74 steps. Without it, 96.
+Weng lists interpretability as one of the attractions of HL in his first post. I think I took a little too much for granted.
+
+Take out the last `if` and rerun the 1,600 trials. The mean goes from 77.16 steps to 92.21. I'd keep the branch.
+
+Here's a run that ought to make it easy to tell how much the branch helped. Torque was at 94%, every command got through, and the program executed `a = -a` exactly once, on move 59. With the branch, it finished in 74 steps. Without it, 96.
 
 Did move 59 save us 22 steps?
 
@@ -118,71 +152,68 @@ Did move 59 save us 22 steps?
 Left to right, the formula alone, the full program, and the full program with the override disabled for move 59 only. Slow motion on moves 59 and 60.
 {: style="font-size:.86em;color:var(--muted);line-height:1.7;max-width:640px;margin:0 auto 1.8em"}
 
-Skip that one override and the arm finishes in 65 steps. Taking the branch on move 59 **cost us nine**.
+**Skip that one override and the arm finishes in 65 steps. Taking the branch on move 59 cost us nine.**
 
-How could deleting a branch and skipping its only execution possibly give different results?
+This bothered me. How could deleting a branch and skipping its only execution possibly give different results?
 
 I pulled up the trace for the arm on the right. It took the branch on move 60.
 
 Of course. Change the motor command on move 59 and the code gets a different input on move 60. “Executed once” was an observation about a particular run. There was no such constraint in the program.
 
-## Who gets the controls on move 60?
+I saved the simulator state at the end of step 58. From that snapshot I tried all three legal actions. For each one I let three different controllers finish the job, starting on move 60. The table gives total steps from the start of the run.
 
-I saved the simulator state at the end of step 58. From that snapshot I tried all three legal actions. For each one I let three different controllers play out the rest of the episode.
-
-Line three evaluates to −3.85, so the formula wants −1. The full program switches that to +1. The table gives total steps from the start of the episode. In the last row the DQN takes over on move 60, just like the other two controllers.
-
-| Controller from move 60 | −1 | +1 | 0 |
+| From move 60 | −1 | +1 | 0 |
 |:---|---:|---:|---:|
 | Formula only | 96 | 74 | **65** |
 | Full program | **65** | 74 | **65** |
 | DQN | 87 | 95 | **65** |
+{: style="overflow-wrap:normal"}
 
-Look at the −1 and +1 columns first. If the formula is going to finish the job, choosing +1 saves 22 steps. If the full program is going to finish it, choosing +1 costs nine. We're starting from the same state down to the last bit.
+Line three picks −1. The program changes it to +1. Look at the first two columns. If the formula takes over, switching to +1 saves 22 steps. If the full program takes over, the very same switch costs nine.
 
-There's a little π in the notation for the [action-value function](https://spinningup.openai.com/en/latest/spinningup/rl_intro.html), `Q^π(s, a)`. After you take action a in state s, **which policy do you follow?** It's right there in the definition. Each cell here is a step count from a single rollout. I'm not estimating expected discounted returns.
+**Which way to push now depends on who gets the controls next.** That's the little π in the notation for the [action-value function](https://spinningup.openai.com/en/latest/spinningup/rl_intro.html), `Q^π(s, a)`. It tells you which policy you follow after taking action a in state s. Each cell here is just one rollout. I didn't estimate expected returns.
 
-How often would I get a different answer? Of the 1,600 runs, 138 never proposed an override. In another 50, the first override was lost to a dropped command. That left 1,412 snapshots, one just before the first override in each remaining run.
+How often would my answer change? Of the 1,600 runs, 138 never triggered an override. In another 50 the first override coincided with a dropped command. That left 1,412 snapshots, one just before the first override in each remaining run.
 
-At each snapshot I compared the formula's proposed direction with its opposite. I ran the comparison twice, changing only who took over on the next step. The schedule of future dropped commands stayed fixed.
+At each snapshot I compared the formula's proposed direction with its opposite. I tried each action twice, once with the formula in charge from the next step and once with the full program. I kept the schedule of future dropped commands fixed.
 
 ![Switching from the formula to the full program for subsequent steps reversed the ranking in 481 of 1,412 cases. It stayed strictly the same in 511. The other 420 had at least one tie.](/assets/articles/acrobot/switch-en.png)
 
-In the upper right are 352 cases where the formula's proposal was faster if the formula kept control, but reversing it was faster if the full program took over. The 129 cases in the lower left went the other way. Move 59 is one of those.
+In the upper right are 352 cases where following the formula was faster if the formula kept control, but reversing its decision was faster if the full program took over. The 129 cases in the lower left went the other way. Move 59 is one of those.
 
-That's **481 out of 1,412**, or 34.1%, where changing the policy for the *rest* of the run flipped the ranking of the two actions *now*. In 511 cases the same direction won both times. The other 420 had at least one tie.
+That's **481 out of 1,412, or 34.1%**, where changing the policy for the *rest* of the run flipped the ranking of the two actions *now*.
 
-## What I'd ask Codex to try next
+## Back to the lighter arm
 
-I went back and looked at the last prompt I'd given Codex.
+I left a number out of the opening table. With the second link 20% lighter, my program won 53 of the 100 races, tied seven and lost 40.
 
-> Use as many subagents as you can. Keep going until you beat the neural network.
-
-That would have let us stop at six lines. Change the motor and we're back to work. At 2,007 bytes we get to stop again. Take 20% off the mass of the second link and we're back to work again.
-
-For the lighter-link test we restored the usual torque and let every command through. The program won 53 of 100 races from fresh starts, tied seven and lost 40. On average it lost by more than ten steps, 75.92 to 65.74.
+How do you win more often and still lose by ten steps on average?
 
 ![The 53 wins saved 344 steps in total. A single timeout cost the program 431 steps against the DQN.](/assets/articles/acrobot/mass-en.png)
 
-Here's the timeout. On step 64 the tip reached a height of 0.9911. It needed to clear 1. The first override came on move 74. By the time the simulator cut it off at step 500, its best height was still 0.9911. The DQN finished in 69.
+Those 53 wins saved a total of 344 steps. On the one run where my program timed out at 500 steps, the DQN finished in 69. There went all 344 steps and then some.
+
+Here's that `if` again. On step 64 the tip reached a height of 0.9911. It needed to clear 1. On move 74 the program overruled line three for the first time. By the time the simulator cut it off at step 500, its best height was still 0.9911.
 
 <video controls muted playsinline preload="metadata" poster="/assets/articles/acrobot/lighter-en.png" src="/assets/articles/acrobot/move-74-en.mp4" style="display:block;width:100%;max-width:640px;height:auto;margin:1.65em auto .55em" aria-label="The lighter arm from step 55 to step 96. The formula finishes in 85 steps, the full program times out, and disabling just the first override yields 96 steps."></video>
 
 Steps 55 through 96. The formula on the left finishes in 85. On the right, disabling the override for move 74 alone gets it there in 96.
 {: style="font-size:.86em;color:var(--muted);line-height:1.7;max-width:640px;margin:0 auto 1.8em"}
 
-What I like about HL here is how little work it takes to turn my explanation into a test. I thought 52 must work better than 51. I had another about how much credit to give a branch that ran once. A few lines of code let me check both. I can override a DQN's action just as easily. I'd have a much harder time finding and deleting the part of the network responsible for braking late in a swing.
+Could I blame the whole loss on that one timeout? I dropped that run from both sides. Across the other 99 starts, my program averaged 71.64 steps and the DQN 65.71. I still lost.
 
-One loose end. Uncover that last column in the table for move 59.
+I ran three more tests. In one I made the second link 20% heavier. In the other two I changed the moments of inertia of both links, first up 20% and then down 20% from the standard values. Giving each of those tests and the lighter arm equal weight, the program took 83.34 steps to the DQN's 78.98.
 
-Three 65s.
+## What I learned
 
-Acrobot has always let us turn the motor off. In the six-line version, line three assigns either +1 or −1 to `a`. We spent millions of runs and the better part of two kilobytes working out when to multiply it by −1.
+On standard Acrobot, six lines of Python were enough to beat this DQN. For motors of varying strength and the occasional dropped command, I got to keep the line that starts the arm swinging. It already agreed with the planner 97.44% of the time. That left us with one question. When should we push the other way?
 
-There's no way to get to zero by doing that.
+Across the eight settings, that one correction took the mean from 92.21 steps down to 77.16. The code and all its coefficients still fit in 2 KiB.
 
-I went back to the 1,412 snapshots, switched the motor off for one step and handed control back to the full program. In **140 cases**, coasting beat both directions outright.
+In hindsight, I know why I was so surprised by the lighter arm. Over millions of runs I'd tried motor after motor and left the mass of each link at its default. **Another ten thousand starting positions would never have told me what happens when I change a link.**
 
-Coasting every time the first override came up would be a bad patch. Over those 1,412 runs, it took 81.50 steps on average. The original program took 77.87.
+There's one more thing I like about HL. I can stare at those 406 coefficients all day and still have no idea why the arm timed out. But I can take a hunch about the code and turn it into a very small experiment.
 
-Before I ask Codex for another rewrite, I want to know what those 140 cases have in common. Then we can get to work on line three.
+Leave the first 73 moves alone. On move 74, go with line three. From 75 on, give the program back the controls.
+
+The arm that couldn't get over the line in 500 steps made it in 96.
