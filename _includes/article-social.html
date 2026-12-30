@@ -6,13 +6,14 @@
 {%- endif -%}
 {%- assign summary = summary | default: headline | escape_once -%}
 
-{%- assign cover = page.image | strip -%}
+{%- assign cover = page.image | default: original.image | strip -%}
 {%- assign alt = page.image_alt | strip_html | normalize_whitespace | default: headline -%}
 {%- assign prefix = cover | slice: 0, 8 | downcase -%}
 {%- assign first_characters = cover | slice: 0, 2 -%}
 {%- if cover == empty or first_characters == '//' or cover contains ':' and prefix != 'https://' -%}
   {%- assign cover = '/assets/social/default.png' -%}
   {%- assign alt = 'Hello, I’m treeyeert. Essays, books, and tech. An orange trail climbs a hill drawn with blue contour lines.' -%}
+  {%- if page.lang == 'zh-CN' -%}{%- assign alt = '你好，我是 treeyeert。随笔、读书和技术。一条橘红色小径沿蓝色等高线向山顶延伸。' -%}{%- endif -%}
 {%- endif -%}
 {%- assign cover_url = cover | absolute_url | escape -%}
 {%- assign alt = alt | escape_once -%}

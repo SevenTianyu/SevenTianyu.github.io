@@ -8,16 +8,19 @@ import { test } from 'node:test';
 test('GitHub Pages renders uploaded Markdown, images, and only published posts', async t => {
   const cwd = mkdtempSync(resolve('.test-site-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
-  for (const name of ['_config.yml', '_layouts', '_includes', 'index.html', 'about.html', 'writing.html', 'write.html', 'posts.json', 'assets']) {
+  for (const name of ['_config.yml', '_layouts', '_includes', '_data', 'zh/index.html', 'zh/about.html', 'zh/writing.html', 'index.html', 'about.html', 'writing.html', 'write.html', 'posts.json', 'assets']) {
     cpSync(name, join(cwd, name), { recursive: true });
   }
   mkdirSync(join(cwd, 'content'));
   const upload = (name, data) => writeFileSync(join(cwd, 'content', name), data);
+  mkdirSync(join(cwd, 'zh/content'));
+  const translate = (name, data) => writeFileSync(join(cwd, 'zh/content', name), data);
   const read = name => readFileSync(join(cwd, 'dist', name), 'utf8');
   const build = () => execFileSync(process.execPath, [resolve('scripts/build.mjs')], { cwd, stdio: 'inherit' });
   build();
   assert.deepEqual(JSON.parse(read('posts.json')), []);
   assert.match(read('writing.html'), /No posts yet/);
+  assert.match(read('zh/writing.html'), /暂无文章/);
 
   const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
   upload('dot.png', Buffer.from(png, 'base64'));
@@ -58,6 +61,11 @@ test('GitHub Pages renders uploaded Markdown, images, and only published posts',
     upload(item.name, `---\ntitle: ${item.title}\norder: ${item.order}\n${date}---\nText\n`);
   }
 
+  translate('older.md', '---\ntitle: 同日首篇\nsource_order: 9\ndescription: 中文摘要\nimage_alt: 山坡\n---\n正文 {{ site.title }}\n\n## 实验附录\n\n结果\n');
+  for (const slug of ['hidden', 'draft', 'deleted', 'newer']) {
+    translate(slug + '.md', '---\ntitle: 不应展示\nsource_order: 13\n---\n隐藏的正文\n');
+  }
+  translate('one.md', '---\ntitle: 译稿草稿\ndraft: true\n---\n隐藏的正文\n');
   build();
 
   const listings = page => [...read(page).matchAll(/<li data-category="([^"]+)">\s*<a href="([^"]+)"/g)]
@@ -83,6 +91,11 @@ test('GitHub Pages renders uploaded Markdown, images, and only published posts',
   const dates = page => [...read(page).matchAll(/<time datetime="([^"]+)">/g)].map(([, day]) => day);
   const days = archive.map(post => post.day).filter(Boolean);
   assert.deepEqual(dates('writing.html'), days);
+  assert.deepEqual(dates('zh/writing.html'), days);
+  assert.deepEqual(listings('zh/writing.html'), links.map(([category, href]) =>
+    [category, href === 'content/older.html' ? href : '../' + href]));
+  assert.ok(read('zh/index.html').includes('同日首篇'));
+  assert.ok(read('zh/writing.html').includes('（英文）'));
   assert.deepEqual(dates('index.html'), days.slice(0, 4));
   for (const { name, day } of archive.filter(item => item.day)) {
     const article = read('content/' + name.slice(0, -3) + '.html');
@@ -140,6 +153,24 @@ test('GitHub Pages renders uploaded Markdown, images, and only published posts',
   }
   assert.deepEqual(socialTags(read('index.html')), {});
   assert.deepEqual(socialTags(read('about.html')), {});
+  const zh = read('zh/content/older.html');
+  assert.match(zh, /<html lang="zh-CN">/);
+  assert.ok(zh.includes('href="../../content/older.html"'));
+  assert.ok(read('content/older.html').includes('href="../zh/content/older.html"'));
+  assert.ok(zh.includes('hreflang="zh-CN" href="' + site + '/zh/content/older.html"'));
+  assert.ok(zh.includes('2025年3月4日'));
+  // GitHub Pages uses Jekyll 3, which expands Liquid in Markdown pages.
+  assert.ok(zh.includes('<p>正文 treeyeert</p>'));
+  assert.ok(zh.includes('<summary>实验附录</summary>'));
+  assert.equal(socialTags(zh)['og:description'], '中文摘要');
+  assert.equal(socialTags(zh)['og:url'], site + '/zh/content/older.html');
+  assert.equal(socialTags(zh)['og:title'], '同日首篇');
+  for (const slug of ['hidden', 'draft', 'deleted', 'newer', 'one']) {
+    const orphan = read('zh/content/' + slug + '.html');
+    assert.match(orphan, /name="robots" content="noindex"/);
+    assert.doesNotMatch(orphan, /不应展示|隐藏的正文|译稿草稿|og:title|hreflang=|<article>/);
+  }
+  assert.doesNotMatch(read('content/newer.html'), /class="language"/);
   const excerpt = socialTags(read('content/2024-01-02-walk.html'))['og:description'];
   assert.equal(excerpt, 'Some text. '.repeat(30).slice(0, 159) + '…');
   if (existsSync(join(cwd, 'dist/content/draft.html'))) assert.deepEqual(socialTags(read('content/draft.html')), {});
@@ -230,11 +261,26 @@ test('GitHub Pages renders uploaded Markdown, images, and only published posts',
     await checkTheme('dark', false);
     await page.emulateMedia({ colorScheme: 'light' });
     await checkTheme('light', false);
+    await page.goto('https://site.test/writing.html?sort=oldest#Tech');
+    await page.locator('.language').tap();
+    await page.waitForURL('https://site.test/zh/writing.html?sort=oldest#Tech');
+    assert.equal(await page.locator('button[aria-pressed=true]').innerText(), '技术');
+    assert.ok(await page.getByRole('radio', { name: '最早在前' }).isChecked());
+    await page.locator('button[value="Essays"]').tap();
+    await page.locator('label[for="newest"]').tap();
+    assert.match(await page.locator('.language').getAttribute('href'), /writing\.html#Essays$/);
+    await page.getByText('同日首篇').tap();
+    await page.waitForURL('https://site.test/zh/content/older.html');
+    await page.locator('#theme-toggle').tap();
+    assert.equal(await page.locator('#theme-toggle').getAttribute('aria-label'), '切换到日间模式');
+    await page.locator('.language').tap();
+    await page.waitForURL('https://site.test/content/older.html');
+    await checkTheme('dark', true);
   });
 });
 
 test('The mountain has 15 closed contours with 19 Bézier segments each', () => {
-  const svg = readFileSync('assets/mountain.svg', 'utf8');
+  const svg = readFileSync('_includes/mountain.svg', 'utf8');
   const paths = [...svg.matchAll(/<path opacity="[^"]+" d="(M[^"]+ Z)"/g)];
   assert.equal(paths.length, 15);
   for (const path of paths) assert.equal(path[1].match(/C/g).length, 19);

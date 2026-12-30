@@ -1,4 +1,4 @@
-{%- assign posts = site.pages | where: "layout", "article" | where_exp: "item", "item.draft != true" | sort: "name" -%}
+{%- assign posts = site.pages | where: "layout", "article" | where: "dir", "/content/" | where_exp: "item", "item.draft != true" | sort: "name" -%}
 {%- comment -%}
   ISO dates sort chronologically. Break ties with the original editor
   timestamp and then the filename index, keeping undated posts last.

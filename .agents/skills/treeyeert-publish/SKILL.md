@@ -1,6 +1,6 @@
 ---
 name: treeyeert-publish
-description: Prepare, preview, publish, backdate or update an article for treeyeert at SevenTianyu/SevenTianyu.github.io from a title and manuscript or an existing post. Use for “用 treeyeert-publish 发文”, “发布到我的个人网站”, “给博客做分享封面”, “修改文章发布日期” or “更新已发布文章”. Write the summary, render a cover, supply alt text, check the writer, and verify GitHub Pages.
+description: Prepare, translate, preview, publish, backdate or update English and Chinese articles for treeyeert at SevenTianyu/SevenTianyu.github.io. Use for “用 treeyeert-publish 发文”, “双语发布”, “补中文版”, “发布到我的个人网站”, “给博客做分享封面”, “修改文章发布日期” or “更新已发布文章”. Prepare summaries and cards, check the writer, and verify GitHub Pages.
 ---
 
 # treeyeert publishing
@@ -41,6 +41,15 @@ Create a UTF-8 body file and a JSON file outside the repo. Compose these fields 
 - Write a specific one or two sentence description in the article's voice, usually at most 160 characters. Explain what a reader will learn. Avoid invented claims or generic teasers.
 - Use two short lines for the cover. The second is italic. Use a brief caption or omit it. Include a `score` such as `47/64 → 64/64` only if the manuscript supports the exact comparison. Verify the denominator, units and conditions. Never recycle numbers from another post.
 - Supply plain-language `image_alt` with the words and key result visible on the image. For an existing site PNG, replace the whole `cover` object with `"image": "/assets/social/name.png"` and describe that image. Reuse the current cover on a minor edit when appropriate. Don't overwrite an old cover. Use the default brand PNG if requested or if no specific illustration is appropriate.
+
+## Paired Chinese and English editions
+
+- For a bilingual request, keep the supplied original in its language. Translate the complete article into the other language, keeping the author's voice and uncertainty. If the owner provides both, use both. Preserve proper names, links, code, observed model outputs, figures, units and table values. Translate surrounding explanations and table headings. Compare the two versions section by section before publishing.
+- Work only on selected pieces. For imported articles, confirm the complete title, author, original publication day, final paragraph, captions and images are present. If a page is partial or requests verification, stop the import and ask for a readable copy or for the owner to open the selected article in a shared browser. Do not infer missing text or publish account-only data, session links, comments or admin controls. Separate permission to read or translate from permission to publish.
+- Convert imported material to clean Markdown. Never copy scripts, event handlers or executable template tags. GitHub Pages can evaluate Liquid even inside fenced examples. Inspect any literal `{{` or `{%` in source text, protect intentional examples with reviewed Liquid raw blocks and verify the rendered text before release.
+- The writer owns the English entry. Prepare a new English entry with the existing command below. For a translation-only update use the exact existing English filename and leave its Markdown and cover untouched. Never submit the translation to the writer as an additional article.
+- Write the Chinese Markdown at `zh/content/<same filename>.md` with YAML fields `title`, `description`, `image_alt` in Chinese and `source_order` equal to the original numeric `order` if present. Quote text as JSON strings. Inherit the English cover or specify a separate approved `image`. Do not duplicate date or category. Use root-relative site image paths or the original embedded images. Check every image in both languages. The two bodies are maintained independently. When updating one, review whether the other also needs changes.
+- After the build, run the checks below for the English filename, then repeat with `--zh`. Verify that switching goes directly to the paired article in both directions, that both archives show the correct date, and that `posts.json` contains just one record. Include the translation in the same release. Repeat both checks with `--live` after deployment and return both article links. Do not publish a partial pair when a bilingual publication is requested.
 
 ## Run and inspect
 

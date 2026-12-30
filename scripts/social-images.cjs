@@ -5,7 +5,7 @@ const { dirname, join } = require('node:path');
 
 const assets = join(__dirname, '../assets');
 const logo = readFileSync(join(__dirname, '../_includes/logo.svg'), 'utf8');
-const mountain = readFileSync(join(assets, 'mountain.svg'), 'utf8');
+const mountain = readFileSync(join(__dirname, '../_includes/mountain.svg'), 'utf8');
 const output = join(assets, 'social');
 
 function font(style) {

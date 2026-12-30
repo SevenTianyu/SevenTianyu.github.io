@@ -1,0 +1,15 @@
+{% assign lang = page.lang | default: 'en' %}
+{% assign ui = site.data.ui[lang] %}
+<main class="archive">
+  <div class="archive-heading">
+    <h1>{{ ui.writing }}</h1>
+    <div id="post-sort" class="date-sort" role="radiogroup" aria-label="{{ ui.sort }}" hidden>
+      <input type="radio" name="sort" value="newest" id="newest" aria-label="{{ ui.newest_label }}" checked>
+      <label for="newest">{{ ui.newest }}</label>
+      <input type="radio" name="sort" value="oldest" id="oldest" aria-label="{{ ui.oldest_label }}">
+      <label for="oldest">{{ ui.oldest }}</label>
+      <span class="sort-marker" aria-hidden="true"></span>
+    </div>
+  </div>
+  {% include posts.html %}
+</main>

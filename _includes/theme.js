@@ -29,6 +29,7 @@
     function render() {
       const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
       toggle.title = 'Switch to ' + next + ' mode';
+      if (root.lang === 'zh-CN') toggle.title = next === 'dark' ? '切换到夜间模式' : '切换到日间模式';
       toggle.setAttribute('aria-label', toggle.title);
       reset.hidden = !choice;
     }

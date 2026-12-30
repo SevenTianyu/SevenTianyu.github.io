@@ -10,6 +10,31 @@ The scripts run from this repository. Use `npm ci` and a Playwright Chromium ins
 
 After `npm run build`, run `node scripts/check-post.mjs Original.md` to verify a post with a site PNG. Add `--live` after Pages deploys to check the public article, writer index, social tags and cover with anonymous Twitterbot requests.
 
+## English and Chinese editions
+
+The public site has two sets of static pages. The original English links still work. [中文](https://seventianyu.github.io/zh/) opens the Chinese edition. Use **中文** or **EN** in the header to switch between paired pages, including the same article. Links keep the current language as you browse. The Writing page also carries over the category and sort order.
+
+Keep one English entry in `content/` and put its Simplified Chinese edition under `zh/content/` with the **same filename**. For example, `content/A_walk.md` pairs with `zh/content/A_walk.md`. Keep the published name even if either title changes. The online writer edits the English entry. Use Git or the publishing skill to maintain the translation. Edits to the English prose do not automatically update the Chinese text.
+
+Use this front matter above the Chinese Markdown body.
+
+```yaml
+---
+title: "山间散步"
+source_order: 1797684518547
+description: "走到岔路口时，山脊上的阳光刚好照到脚边。"
+image_alt: "蓝色等高线勾勒出山坡，一条橘红色小径向上延伸。"
+---
+```
+
+Copy the actual numeric `order` from the English file into `source_order`. Omit it only if the original has no order. This guards against pairing with a different post reusing a filename. Both versions share publication date, category and sort position. They share the original cover unless the Chinese file supplies its own `image`. For body images shared across languages, use site-root paths such as `/assets/posts/a-walk/view.webp` or the existing inline Markdown images.
+
+Only the English entry goes into the writer index. The Chinese archive labels untranslated posts **（英文）** and links to the original. A missing, unpublished or draft original suppresses the translated page content and sharing tags. Deletion in the writer removes the English file only. Delete the corresponding translation from Git too if you want to remove its source.
+
+Review imported Markdown before publishing. GitHub Pages runs Liquid in Markdown pages, even in code examples. Use `{% raw %}` and `{% endraw %}` around examples that need literal Liquid syntax.
+
+After building, run `node scripts/check-post.mjs A_walk.md` and `node scripts/check-post.mjs A_walk.md --zh`. Repeat both with `--live` after deployment.
+
 ## Publish from the browser
 
 1. Open [the online editor](https://seventianyu.github.io/write.html). Choose **Sign in with GitHub** and follow the instructions below. Only SevenTianyu can publish.

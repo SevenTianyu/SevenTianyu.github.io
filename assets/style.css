@@ -56,6 +56,26 @@ button {
   color: var(--muted);
 }
 .masthead nav a, .filters button { position: relative; padding: 10px 0; }
+.masthead nav .language {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  min-width: 40px;
+  padding: 0;
+  margin-inline: -6px;
+  color: var(--blue);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: .04em;
+}
+.language::before {
+  content: "";
+  position: absolute;
+  left: -9px;
+  height: 1em;
+  border-left: 1px solid var(--rule);
+}
+.masthead nav .language:hover { color: var(--accent); }
 [aria-current], [aria-pressed="true"] { color: var(--ink); font-weight: 500; }
 [aria-current]::after, .filters::after {
   content: "";
@@ -171,6 +191,7 @@ button {
   text-wrap: pretty;
   overflow-wrap: anywhere;
 }
+.post-title small { color: var(--muted); font-size: .8em; }
 .post-meta {
   display: flex;
   align-items: baseline;
@@ -353,6 +374,29 @@ main:has(.introduction:only-child) + .colophon {
 .article-nav { border-top: 1px solid var(--hairline); margin-top: 50px; padding-top: 24px; }
 article:has(.appendix) + .article-nav { margin-top: 0; }
 
+/* A little more leading for Chinese, with the original italic wordmark. */
+html:lang(zh) {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  line-break: strict;
+}
+html:lang(zh) :is(h1, h2, h3, .caption, .appendix summary) {
+  font-family: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", SimSun, serif;
+  font-style: normal;
+  letter-spacing: 0;
+  line-height: 1.45;
+}
+html:lang(zh) #greeting { font-size: clamp(30px, 4.6vw, 43px); }
+html:lang(zh) .long-title > span + span { font-style: normal; }
+html:lang(zh) .reading h1.long-title { font-size: clamp(21px, 5.6vw, 32px); }
+html:lang(zh) .prose { line-height: 2.05; }
+html:lang(zh) .prose p { text-wrap: wrap; }
+html:lang(zh) .prose blockquote {
+  font-family: -apple-system, BlinkMacSystemFont, Arial, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+}
+html:lang(zh) .prose th:not(:first-child) { min-width: 3.9em; text-wrap: balance; }
+html:lang(zh) .prose td { overflow-wrap: normal; }
+html:lang(zh) .date-sort label { min-width: 5em; }
+
 @media (hover: hover) {
   #theme-toggle:hover { background: var(--code); }
   #theme-reset:hover { color: var(--accent); }
@@ -379,11 +423,15 @@ article:has(.appendix) + .article-nav { margin-top: 0; }
 @media (max-width: 699.98px) {
   body { width: calc(100% - 46px); }
   .masthead { height: 75px; }
-  .masthead nav { font-size: 14px; gap: 22px; }
+  .masthead nav { font-size: 14px; gap: clamp(14px, 4.8vw, 22px); }
+  .language::before { left: -4px; }
+  .masthead nav .language { font-size: 13px; }
   #theme-toggle svg { width: 23px; height: 23px; }
   .signature svg { width: 45px; }
   .introduction { display: block; min-height: 0; margin: 17px 0 32px; }
   #greeting { font-size: clamp(28px, 9.23vw, 36px); }
+  html:lang(zh) #greeting { font-size: clamp(26px, 8vw, 36px); }
+  html:lang(zh) .prose table { font-size: .86em; }
   .intro-copy { margin-top: 12px; font-size: 15.5px; line-height: 1.68; }
   .mountain { width: min(84%, 320px); margin: 19px auto 0; }
   .caption { font-size: 13px; right: 1.5%; bottom: -6px; }
@@ -411,7 +459,9 @@ article:has(.appendix) + .article-nav { margin-top: 0; }
 }
 @media (max-width: 364.98px) {
   body { width: calc(100% - 36px); }
-  .masthead nav { gap: 15px; }
+  .masthead nav { gap: 12px; font-size: 13px; }
+  .masthead nav .language { margin-inline-end: 0; }
+  .language::before { display: none; }
   #theme-reset:not([hidden]) { font-size: 13px; }
   .date-sort label { min-width: 5.6em; }
   .intro-copy { line-height: 1.65; text-wrap: pretty; }

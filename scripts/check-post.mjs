@@ -7,15 +7,28 @@ const site = 'https://seventianyu.github.io';
 const dist = new URL('../dist/', import.meta.url);
 const args = process.argv.slice(2);
 const live = args.includes('--live');
-const name = args.find(arg => arg !== '--live');
-assert(validPostName(name) && args.length === (live ? 2 : 1),
-  'Usage: node scripts/check-post.mjs Name.md [--live]');
-const article = 'content/' + encodeURIComponent(name.slice(0, -3)) + '.html';
+const zh = args.includes('--zh');
+const name = args.find(arg => !['--live', '--zh'].includes(arg));
+assert(validPostName(name) && args.length === 1 + Number(live) + Number(zh),
+  'Usage: node scripts/check-post.mjs Name.md [--zh] [--live]');
+const english = 'content/' + encodeURIComponent(name.slice(0, -3)) + '.html';
+const article = (zh ? 'zh/' : '') + english;
+const source = await readFile(new URL(article, dist), 'utf8');
 const posts = JSON.parse(await readFile(new URL('posts.json', dist), 'utf8'));
 const matches = posts.filter(post => post.name === name);
 assert.equal(matches.length, 1, 'Expected one matching filename in dist/posts.json');
-const title = matches[0].title;
+const title = zh ? decode(source.match(/<h1\b[^>]*>(.*?)<\/h1>/s)?.[1]?.replace(/<[^>]+>/g, '') ?? '') : matches[0].title;
 assert(typeof title === 'string' && title.trim(), 'Article title is empty');
+function checkPair(en, cn) {
+  assert.match(cn, /<html lang="zh-CN">/);
+  for (const html of [en, cn]) {
+    for (const [lang, path] of [['en', english], ['zh-CN', article]]) {
+      assert.ok(html.includes('rel="alternate" hreflang="' + lang + '" href="' + site + '/' + path + '"'), 'Missing ' + lang + ' alternate');
+    }
+  }
+  const date = html => html.match(/<time class="publication-date" datetime="([^"]+)"/)?.[1];
+  assert.equal(date(cn), date(en), 'The translated article date differs from the original');
+}
 
 // Parse only the generated head, never executing scripts or loading embedded URLs.
 const entities = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>' };
@@ -63,7 +76,7 @@ async function get(path, type) {
   return response;
 }
 
-const source = await readFile(new URL(article, dist), 'utf8');
+if (zh) checkPair(await readFile(new URL(english, dist), 'utf8'), source);
 const local = tags(source);
 const image = new URL(local['og:image']);
 const path = decodeURIComponent(image.pathname);
@@ -75,11 +88,12 @@ const png = await readFile(new URL(cover, dist));
 assert.equal(png.subarray(0, 16).toString('hex'), '89504e470d0a1a0a0000000d49484452', 'Invalid PNG header');
 assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 600], 'Wrong PNG dimensions');
 assert.equal(png.subarray(-12).toString('hex'), '0000000049454e44ae426082', 'Incomplete PNG');
-console.log('Local checks passed for', name, '· 14 tags · 1200 × 600 PNG');
+console.log('Local checks passed for', zh ? 'zh/' + name : name, '· 14 tags · 1200 × 600 PNG');
 
 if (live) {
   http.setGlobalProxyFromEnv?.();
   const html = await (await get(article, 'text/html')).text();
+  if (zh) checkPair(await (await get(english, 'text/html')).text(), html);
   assert.deepEqual(tags(html), local, 'Public metadata differs from dist');
   const content = document => document.match(/<article>[\s\S]*<\/article>/)?.[0];
   assert(content(source) && content(html) === content(source), 'Public article differs from dist');

@@ -1,0 +1,56 @@
+en:
+  nav: Main navigation
+  home: Home
+  writing: Writing
+  about: About
+  switch: 中文
+  switch_label: 切换到中文
+  system: Use system theme
+  theme: Switch theme
+  latest: Recent writing
+  all_posts: All posts
+  back: Back home
+  post_nav: Post navigation
+  sort: Sort by publication date
+  newest: Newest
+  oldest: Oldest
+  newest_label: Newest first
+  oldest_label: Oldest first
+  filter: Filter by category
+  categories:
+    All: All
+    Essays: Essays
+    Books: Books
+    Tech: Tech
+  empty: No posts yet.
+  no_results: No posts in this category yet.
+  appendix: Experiment appendix
+  unavailable: Post unavailable
+zh-CN:
+  nav: 主导航
+  home: 首页
+  writing: 文章
+  about: 关于
+  switch: EN
+  switch_label: Switch to English
+  system: 跟随系统主题
+  theme: 切换主题
+  latest: 近期文章
+  all_posts: 全部文章
+  back: 返回首页
+  post_nav: 文章导航
+  sort: 按发布日期排序
+  newest: 最新
+  oldest: 最早
+  newest_label: 最新在前
+  oldest_label: 最早在前
+  filter: 按分类筛选
+  categories:
+    All: 全部
+    Essays: 随笔
+    Books: 读书
+    Tech: 技术
+  empty: 暂无文章。
+  no_results: 这个分类还没有文章。
+  appendix: 实验附录
+  unavailable: 文章已下线

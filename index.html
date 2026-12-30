@@ -2,20 +2,4 @@
 layout: default
 section: home
 ---
-<main>
-  <section class="introduction" aria-labelledby="greeting">
-    <div>
-      <h1 id="greeting">Hello, I’m <i>{{ site.title }}</i></h1>
-      <p class="intro-copy"><span>I write about tech, books, and everyday life.</span> <span>Sometimes I know what I think before I write.</span> <span>Sometimes I find out by writing.</span></p>
-    </div>
-    <a class="mountain" href="about.html#the-map">
-      {% include_relative assets/mountain.svg %}
-      <span class="caption">The slope and the summit
-        <svg aria-hidden="true" width="0.8em" height="0.8em" viewBox="0 0 12 12" fill="none" stroke="currentColor">
-          <path d="M1 11 11 1M3 1h8v8"/>
-        </svg>
-      </span>
-    </a>
-  </section>
-  {% include posts.html limit=4 %}
-</main>
+{% include home.html %}

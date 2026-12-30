@@ -1,30 +1,33 @@
 ---
 layout: default
 ---
-{% unless page.draft %}
+{% include pair.html item=page %}
+{% assign lang = page.lang | default: 'en' %}
+{% assign ui = site.data.ui[lang] %}
+{% if original %}
 <main class="reading">
   <article>
     {% include article-heading.html %}
-    {% capture published_on %}{% include post-date.html item=page %}{% endcapture %}
+    {% capture published_on %}{% include post-date.html item=original %}{% endcapture %}
     {% if published_on != empty %}
-      <time class="publication-date" datetime="{{ published_on }}">{{ published_on | date: "%B %-d, %Y" }}</time>
+      <time class="publication-date" datetime="{{ published_on }}">{% if lang == 'zh-CN' %}{{ published_on | date: "%Y年%-m月%-d日" }}{% else %}{{ published_on | date: "%B %-d, %Y" }}{% endif %}</time>
     {% endif %}
     <div class="prose">
       {% assign marker = '<h2 id="experiment-appendix">Experiment appendix</h2>' %}
+      {% if lang == 'zh-CN' %}{% assign marker = '<h2 id="实验附录">实验附录</h2>' %}{% endif %}
       {% assign sections = content | split: marker %}
       {{ sections.first }}
       {% if sections.size > 1 %}
         <details class="appendix">
-          <summary>Experiment appendix</summary>
+          <summary>{{ ui.appendix }}</summary>
           {{ sections[1] }}
         </details>
       {% endif %}
     </div>
   </article>
-  {% capture root %}{% include root.html %}{% endcapture %}
-  <nav class="article-nav" aria-label="Post navigation">
-    <a href="{{ root }}writing.html">← All posts</a>
-    <a href="{{ root }}index.html">Back home →</a>
+  <nav class="article-nav" aria-label="{{ ui.post_nav }}">
+    <a href="../writing.html">← {{ ui.all_posts }}</a>
+    <a href="../index.html">{{ ui.back }} →</a>
   </nav>
 </main>
-{% endunless %}
+{% endif %}

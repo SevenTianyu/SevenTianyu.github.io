@@ -35,3 +35,15 @@ defaults:
       section: writing
       category: Essays
       render_with_liquid: false
+  - scope:
+      path: zh
+      type: pages
+    values:
+      lang: zh-CN
+  - scope:
+      path: zh/content
+      type: pages
+    values:
+      layout: article
+      section: writing
+      render_with_liquid: false

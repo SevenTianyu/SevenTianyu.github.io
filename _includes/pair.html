@@ -1,0 +1,21 @@
+{%- comment -%}
+  Pair by source path, never by title. Check the stable writer ID when present
+  so deleting a post and later reusing its name cannot revive an old translation.
+{%- endcomment -%}
+{%- if include.item.lang == 'zh-CN' -%}
+  {%- assign chinese = include.item -%}
+  {%- assign original_path = chinese.path | remove_first: 'zh/' -%}
+  {%- assign original = site.pages | where: 'path', original_path | first -%}
+{%- else -%}
+  {%- assign original = include.item -%}
+  {%- assign chinese_path = original.path | prepend: 'zh/' -%}
+  {%- assign chinese = site.pages | where: 'path', chinese_path | first -%}
+{%- endif -%}
+{%- if original.draft or original.published == false -%}
+  {%- assign original = nil -%}
+{%- endif -%}
+{%- if chinese.draft or chinese.published == false or original == nil -%}
+  {%- assign chinese = nil -%}
+{%- elsif chinese.source_order and chinese.source_order != original.order -%}
+  {%- assign chinese = nil -%}
+{%- endif -%}

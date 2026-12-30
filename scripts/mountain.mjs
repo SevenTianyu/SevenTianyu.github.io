@@ -70,4 +70,4 @@ ${contours.join('\n')}
 </svg>
 `;
 
-await writeFile(new URL('../assets/mountain.svg', import.meta.url), svg);
+await writeFile(new URL('../_includes/mountain.svg', import.meta.url), svg);

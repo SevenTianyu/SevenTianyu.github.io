@@ -1,18 +1,20 @@
 {% include post-order.html %}
+{% assign lang = page.lang | default: 'en' %}
+{% assign ui = site.data.ui[lang] %}
 {% if posts.size > 0 %}
   {% assign count = include.limit | default: posts.size %}
   {% if include.limit %}
     <section aria-labelledby="recent">
       <div class="list-heading">
-        <h2 id="recent">Recent writing</h2>
-        <a href="writing.html">All posts <span aria-hidden="true">→</span></a>
+        <h2 id="recent">{{ ui.latest }}</h2>
+        <a href="writing.html">{{ ui.all_posts }} <span aria-hidden="true">→</span></a>
       </div>
   {% else %}
-    <div class="filters" role="group" aria-label="Filter by category" hidden>
-      <button type="button" aria-pressed="true" value="All">All</button>
+    <div class="filters" role="group" aria-label="{{ ui.filter }}" hidden>
+      <button type="button" aria-pressed="true" value="All">{{ ui.categories.All }}</button>
       {% assign categories = 'Essays,Books,Tech' | split: ',' %}
       {% for category in categories %}
-        <button type="button" aria-pressed="false" value="{{ category }}">{{ category }}</button>
+        <button type="button" aria-pressed="false" value="{{ category }}">{{ ui.categories[category] }}</button>
       {% endfor %}
     </div>
   {% endif %}
@@ -22,20 +24,31 @@
       {% assign published_on = key | split: ':' | first %}
       {% assign post = posts[index] %}
       {% assign category = post.category | default: 'Essays' %}
+      {% assign entry = post %}
+      {% assign href = post.url | remove_first: '/' %}
+      {% if lang == 'zh-CN' %}
+        {% include pair.html item=post %}
+        {% if chinese %}
+          {% assign entry = chinese %}
+          {% assign href = chinese.url | remove_first: '/zh/' %}
+        {% else %}
+          {% assign href = href | prepend: '../' %}
+        {% endif %}
+      {% endif %}
       <li data-category="{{ category | escape }}">
-        <a href="{{ post.url | remove_first: '/' | escape }}">
-          <span class="post-title">{% include title.html item=post %}</span>
+        <a href="{{ href | escape }}">
+          <span class="post-title">{% if lang == 'zh-CN' and chinese == nil %}<span lang="en">{% include title.html item=entry %}</span> <small>（英文）</small>{% else %}{% include title.html item=entry %}{% endif %}</span>
           <span class="post-meta">
-            <span class="category">{{ category | escape }}</span>
+            <span class="category">{{ ui.categories[category] | default: category | escape }}</span>
             {% if published_on != '0000-00-00' %}
-              <time datetime="{{ published_on }}">{{ published_on | date: "%b %-d, %Y" }}</time>
+              <time datetime="{{ published_on }}">{% if lang == 'zh-CN' %}{{ published_on | date: "%Y年%-m月%-d日" }}{% else %}{{ published_on | date: "%b %-d, %Y" }}{% endif %}</time>
             {% endif %}
           </span>
         </a>
       </li>
     {% endfor %}
   </ul>
-  {% if include.limit %}</section>{% else %}<p class="empty" hidden>No posts in this category yet.</p>{% endif %}
+  {% if include.limit %}</section>{% else %}<p class="empty" hidden>{{ ui.no_results }}</p>{% endif %}
 {% elsif include.limit == nil %}
-  <p class="empty">No posts yet.</p>
+  <p class="empty">{{ ui.empty }}</p>
 {% endif %}
