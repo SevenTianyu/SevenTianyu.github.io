@@ -2,4 +2,7 @@
 import { copyFileSync, mkdirSync } from 'node:fs';
 const here = new URL('./', import.meta.url);
 mkdirSync(new URL('public/', here), { recursive: true });
-copyFileSync(new URL('../write.html', here), new URL('public/index.html', here));
+// Both supported writer paths must use the same checked HTML and CSP hash.
+for (const name of ['index.html', 'write.html']) {
+  copyFileSync(new URL('../write.html', here), new URL('public/' + name, here));
+}
