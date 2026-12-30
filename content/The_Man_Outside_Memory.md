@@ -9,48 +9,54 @@ image_alt: "The Man Outside Memory. Two men. One unfinished road. An orange trai
 published: true
 ---
 
-Let me share a story I came across.
+![One man reads behind a wall of ice. Another, book in hand, sets out along a mountain road.](/assets/articles/memory-outside-time.png)
 
-A creator thought he had killed a man. In truth, the man’s companion had moved a step faster, freezing him outside of time.
+Let me share a story I came across a while ago.
 
-Later, the creator fashioned an exact replica, wiping all memories of himself and the companion. Across the long years, the replica grew suspicious anyway. He kept a daily record of his days, eventually turned against the creator, and died in the final battle.
+The creator thought he’d killed a man. The man’s companion had simply reached him first and frozen him outside of time.
 
-When the original man thawed, he read through the records. It took him three or four days to digest the unfamiliar emotions. Then he walked onto the unfinished road.
+Later, the creator made an exact copy of the man. From the copy’s memory he erased all traces of himself and of the man’s companion. Over the long years that followed, the copy began to have his doubts all the same. Every day he wrote down what had happened to him. In the end he rose up against the creator and died in the final battle.
+
+Once the first man was free of the ice, he read through those pages. It took him three or four days to make sense of the strange rush of feeling that came over him. Then he set out along the unfinished road.
 
 Are these two men the same person?
 
-Perhaps identity does not live in flesh or in data.
+Perhaps identity resides in neither flesh nor data.
 
-Suppose memory can be edited. Suppose first-person experience can be copied.
+Suppose memories could be cut and spliced. Suppose first-person experience could be copied.
 
-Nine years ago, in an episode of *Black Mirror*, Dr. Dawson had a receiver implanted at the base of his skull, reading patients’ agony through a sensor net on their heads. His original motive was simply more objective diagnosis. Yet once pain was severed from physical damage, the neurological alarm lost its brake. His brain rewrote narrow escape as addictive pleasure.
+Nine years ago, in an episode of *Black Mirror*, Dr. Dawson had a receiver implanted in the back of his head. It let him feel his patients’ agony through sensors they wore on their heads. All he wanted was to make diagnosis more objective. But once he could feel the pain without paying the price in bodily harm, his nervous system’s alarm went off with nothing to rein it in. His brain turned the relief of a narrow escape into an addictive thrill.
 
-To replicate that neural discharge, he ended up murdering homeless men—treating the living as raw material for harvesting sensation.
+To reproduce that burst of neural activity, he eventually murdered homeless men, treating living people as disposable sources of sensation.
 
-Replication, it seems to me, cannot transfer the historical ownership of original praxis.
+I don’t think copying an experience like this can change whose history the original act belongs to.
 
-A few days ago, I came across the term “neuro-industry” in an essay by DoctorX. It fits disturbingly well.
+A few days ago I came across the term “neuro-industry” in an essay by DoctorX. It struck me as exactly right.
 
-From cinema to serious literature, classical narrative has always followed one ancient path: build a character, lay out causality, wait for the audience to understand, and only then reach the nerves.
+From cinema to serious literature, traditional storytelling follows the same ancient path. Create characters, lay the groundwork for cause and effect, wait for the audience to understand, and only then touch a nerve.
 
-Generated short dramas and motion comics skip understanding altogether. They reduce the viewer to an electrochemical system, a cluster of reward circuits waiting to be tripped. Short videos fragment stimulation through randomness; short dramas sink a clear hook of desire first, then run a continuous pipeline of conflict every three seconds and a twist every ten.
+AI-generated short dramas and motion comics bypass understanding altogether. They reduce the viewer to an electrochemical system, a set of reward circuits waiting to be triggered. With short videos, you never know what’s coming next. The stimulation comes in brief, scattered jolts. Short dramas first hook you on a specific desire, then feed you a steady stream of stimuli, with a conflict every three seconds and a twist every ten.
 
-Complex motifs distilled over millennia—from myth, literature, and theater—are being pressed into reflexes triggered every few seconds.
+The complex motifs we’ve distilled over the ages in myths, great works of literature and plays are being squeezed into conditioned reflexes that fire every few seconds.
 
-Soak in this long enough and the receptors desensitize. Your threshold for reality quietly rises. Trust in your own judgment erodes. Faced with a world that is slow, coarse, and full of noise, all that remains is nihilism.
+Stay immersed in this long enough and your receptors grow less sensitive. Little by little, the real world has to do more to make you feel anything. Your trust in your own judgment erodes. Faced with a reality that’s slow, rough and full of noise, all you feel is a void.
 
-Bad-faith trolling is the extreme specimen of this ecology. Serious discussion demands groundwork, evidence, and the risk of exposing where you truly stand. As those conditions grow scarce, people retreat into shells of irony and sarcasm. Speech becomes a lever for moving emotions. Sincere expression grows too expensive. The public square echoes with nothing but guesses over who is actually being sincere and who is just baiting.
+You can see this at its most extreme in what Chinese internet users call *chuàn* (串), pretending to hold a view just to get a rise out of people. Serious discussion takes groundwork, evidence and a willingness to risk revealing where you actually stand. As all three grow scarce, people take cover behind feigned convictions and sarcasm. Words become levers for stirring up emotions. Speaking in earnest gets expensive. All that echoes through the public square is one question. *Who’s putting us on?*
 
-A quieter form of compensation is substituting secondhand expression for real action. Long threads in feeds and group chats look dense, lucid, perceptive. Yet the moment an action demands giving up immediate certainty and bearing the risk of trial and error, the speaker recoils.
+There’s a subtler way we compensate. We let the urge to talk about things we know secondhand take the place of acting on them. We write at length in our feeds and group chats, packing so much into our posts that we seem to have it all figured out. But the moment we have to trade the certainty of what we know for the risks of trial and error, we pull back.
 
-Output becomes a cheap painkiller. The more you talk, the more you feel you have already acted—and the harder it becomes to admit you are afraid to move.
+Talking becomes a cheap painkiller. The more you talk, the more you feel you’ve already done it, and the harder it is to admit you’re afraid to act.
 
-Sensation is the primary form of coupling between subject and objective world. Memory is one artifact of that coupling. Will is the active force that steps back into the world on the basis of what is already known.
+What we feel is the most basic form of coupling between ourselves and the world outside us. Memory is one product of that coupling. Will is how we act on the world again in light of what we’ve come to understand.
 
-When high-frequency stimulation and secondhand narratives flood every surface, only real praxis can forge a cognitive moat—because it builds endurance for long causal chains.
+When rapid-fire stimuli and secondhand accounts are everywhere, only firsthand practice can give us an understanding others can’t easily come by. It builds the stamina to follow a long chain of cause and effect all the way through.
 
-Much like those classic stories spanning millennia: after a long, patient build-up, they leave a ruler for measuring human nature inside the structure of memory.
+Think of the classic stories that have come down to us across millennia. After all that patient groundwork, they leave a measure of human nature woven into the fabric of memory.
 
-The neuro-industry can mass-produce signals on the cheap. What it cannot do is complete a single real coupling inside time on anyone’s behalf.
+The neuro-industry can mass-produce signals on the cheap. But that coupling with the world takes time. The industry can’t live through a single such encounter for us.
 
-When the man from the beginning wakes up, it is still the same unfinished road waiting ahead.
+When the man at the beginning of this story woke up, the same unfinished road still lay before him.
+
+---
+
+介错者 · [Originally published on WeChat](https://mp.weixin.qq.com/s/fJeSjiNzDplSHDll4VWVAQ) · December 19, 2026 at 01:07
