@@ -16,7 +16,7 @@
 <html lang="{{ lang }}">
 <head>
   <meta charset="utf-8">
-  {% if page.layout == 'article' %}<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-d+Mhdng/XEjvw9GR73n1D3OzpreBUXMes0NpKKXWNto='; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">{% endif %}
+  {% if page.layout == 'article' %}<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-d+Mhdng/XEjvw9GR73n1D3OzpreBUXMes0NpKKXWNto=' 'sha256-N48xzcjQ6Zd2zmezX2vGIRM4KLnnrGiRASSIsfQ/gQE='; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">{% endif %}
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   {% if available %}
@@ -85,5 +85,8 @@
       {{ ui.system }}
     </button>
   </footer>
+  {% if available and page.section == 'home' or page.filters or page.layout == 'article' %}
+    <script>{% include views.js %}</script>
+  {% endif %}
 </body>
 </html>

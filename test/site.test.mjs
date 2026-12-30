@@ -127,11 +127,15 @@ test('GitHub Pages renders uploaded Markdown, images, and only published posts',
   }
   assert.equal(existsSync(join(cwd, 'dist/content/hidden.html')), false);
   const plain = read('content/plain.html');
-  const theme = readFileSync(join(cwd, '_includes/theme.js'), 'utf8').replace(/\r\n?/g, '\n');
-  const digest = createHash('sha256').update(theme).digest('base64');
-  assert.deepEqual([...plain.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match => match[1]), [theme]);
-  assert.ok(plain.includes('http-equiv="Content-Security-Policy" content="script-src \'sha256-' + digest
-    + '\'; object-src \'none\'; base-uri \'none\'; form-action \'none\'; frame-src \'none\'"'));
+  const scripts = ['theme', 'views'].map(name =>
+    readFileSync(join(cwd, '_includes', name + '.js'), 'utf8').replace(/\r\n?/g, '\n'));
+  const digests = scripts.map(script => "'sha256-" + createHash('sha256').update(script).digest('base64') + "'");
+  assert.deepEqual([...plain.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match => match[1]), scripts);
+  assert.ok(plain.includes('http-equiv="Content-Security-Policy" content="script-src ' + digests.join(' ')
+    + '; object-src \'none\'; base-uri \'none\'; form-action \'none\'; frame-src \'none\'"'));
+  assert.match(plain, /<span class="views" hidden><\/span>/);
+  assert.equal((read('writing.html').match(/class="views" role="img" hidden/g) || []).length, archive.length);
+  assert.doesNotMatch(read('about.html'), /events\.vercount\.one/);
   assert.match(plain, /media="\(prefers-color-scheme: dark\)"/);
   assert.match(read('assets/logo.svg'), /^<svg /);
   assert.match(plain, /<h1>\s*Plain upload\s*<\/h1>/);

@@ -134,11 +134,17 @@ Both PNGs are ready to publish. To redraw them after a design change, run `npm c
 - Use PNG for sharp text and diagrams, WebP or JPEG for photos. Around 1,400 pixels wide works well for a 700-pixel reading column. Aim for a few hundred KB per photo. Embedded data adds about one third to the image size. GitHub limits browser uploads to 25 MiB per file.
 - Check screenshots for private information before sharing. A local path such as `C:\Photos\lake.jpg` won’t work for visitors.
 
+## Article views
+
+The public site uses [Vercount](https://vercount.one/) for approximate page views. Home and Writing only look up counts. Opening a visible article records a view. Both languages share the same `/content/…html` key. No front matter or Writer setup is needed.
+
+When tab storage is available, a timestamp in `sessionStorage` suppresses repeat views of the same article for 30 minutes in that tab. The counter sets no cookies and sends no reader ID. Vercount receives the public article URL without a query string or fragment and can see the request IP address. Counts stay hidden on previews and when the service is unavailable.
+
 ## Reading theme
 
 The public site follows the browser’s color preference, including changes while you read. Use the sun or moon in the header to choose light or dark mode. The browser saves that choice locally across pages and visits. **Use system theme** in the footer clears it. With JavaScript disabled, the site still follows the browser.
 
-The night palette lives in `_includes/night.css`. After editing `_includes/theme.js`, run `npm run theme:csp` and commit the updated layout. This keeps the article script policy limited to the exact theme script. `npm test` verifies the built HTML.
+The night palette lives in `_includes/night.css`. After editing `_includes/theme.js` or `_includes/views.js`, run `npm run theme:csp` and commit the updated layout. The article script policy allows only those exact scripts. `npm test` verifies the built HTML.
 
 ## Local preview
 

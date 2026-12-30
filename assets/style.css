@@ -194,14 +194,14 @@ html:lang(en) .language .glyph-en { color: var(--underline); }
 .post-title small { color: var(--muted); font-size: .8em; }
 .post-meta {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   flex: none;
   font-size: 14px;
   font-weight: 400;
   white-space: nowrap;
   color: var(--category);
 }
-time { font-variant-numeric: tabular-nums; }
+time, .views { font-variant-numeric: tabular-nums; }
 .post-meta time {
   display: flex;
   align-items: baseline;
@@ -213,6 +213,18 @@ time { font-variant-numeric: tabular-nums; }
   margin-inline: auto;
   padding-inline: .65em;
 }
+/* Hold the column while counts load so long titles don't wrap a second time. */
+@media (min-width: 700px) {
+  .post-meta:has(.views[hidden])::after { content: ""; }
+}
+.post-meta .views:not([hidden]), .post-meta::after {
+  display: inline-flex;
+  align-items: center;
+  min-width: 4.7em;
+  gap: .35em;
+  margin-left: 1.15em;
+}
+.post-meta .views svg { width: 1.1em; height: 1.1em; }
 .archive, .reading { margin: 47px auto 0; }
 .archive-heading { flex-wrap: wrap; gap: 8px 12px; margin-bottom: 22px; }
 .date-sort:not([hidden]) {
@@ -303,13 +315,17 @@ main:has(.introduction:only-child) + .colophon {
   font-weight: 400;
   color: var(--blue);
 }
-.reading article h1:has(+ .publication-date) { margin-bottom: 12px; }
-.publication-date {
-  display: block;
+.reading article h1:has(+ .article-meta > :not([hidden])) { margin-bottom: 12px; }
+.article-meta {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
   margin-bottom: 32px;
   color: var(--muted);
   font-size: 15px;
 }
+.article-meta:not(:has(> :not([hidden]))) { display: none; }
+.article-meta time + .views::before { content: "·"; margin-inline: .65em; }
 .prose {
   font-size: 18px;
   line-height: 2;
@@ -437,8 +453,9 @@ html:lang(zh) .date-sort label { min-width: 5em; }
   .list-heading a, .article-nav { font-size: 14px; }
   .post-list a { flex-direction: column; gap: 5px; padding: 16px 0; }
   .post-title { font-size: 16.5px; line-height: 1.5; text-wrap: balance; }
-  .post-meta { font-size: 13px; }
+  .post-meta { font-size: 13px; flex-wrap: wrap; }
   .post-meta time { min-width: 0; }
+  .post-meta .views:not([hidden]) { min-width: 0; margin-left: .95em; }
   .colophon { font-size: 18px; margin-block: 39px 30px; }
   .archive, .reading { margin-top: 29px; }
   h1 { font-size: 29px; }
@@ -446,8 +463,8 @@ html:lang(zh) .date-sort label { min-width: 5em; }
   .archive-heading { margin-bottom: 10px; }
   .filters:not([hidden]) { gap: 24px; font-size: 15px; margin-bottom: 16px; }
   .reading h1 { margin-bottom: 25px; font-size: clamp(24px, 7.5vw, 29px); letter-spacing: -.015em; }
-  .reading article h1:has(+ .publication-date) { margin-bottom: 8px; }
-  .publication-date { margin-bottom: 23px; font-size: 14px; }
+  .reading article h1:has(+ .article-meta > :not([hidden])) { margin-bottom: 8px; }
+  .article-meta { margin-bottom: 23px; font-size: 14px; }
   .prose { font-size: 16.5px; line-height: 2; }
   .prose pre { padding: .9em; }
   .appendix { font-size: 15px; }
