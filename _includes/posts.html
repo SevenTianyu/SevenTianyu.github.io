@@ -37,7 +37,15 @@
       {% endif %}
       <li data-category="{{ category | escape }}">
         <a href="{{ href | escape }}">
-          <span class="post-title">{% if lang == 'zh-CN' and chinese == nil %}<span lang="en">{% include title.html item=entry %}</span> <small>（英文）</small>{% else %}{% include title.html item=entry %}{% endif %}</span>
+          <span class="post-title">
+            {%- if lang == 'zh-CN' and chinese == nil -%}
+              <span lang="en">{% include title.html item=entry %}</span> <small>（英文）</small>
+            {%- elsif lang == 'en' and entry.lang == 'zh-CN' -%}
+              <span lang="zh-CN">{% include title.html item=entry %}</span> <small lang="zh-CN">中文</small>
+            {%- else -%}
+              {% include title.html item=entry %}
+            {%- endif -%}
+          </span>
           <span class="post-meta">
             <span class="category">{{ ui.categories[category] | default: category | escape }}</span>
             {% if published_on != '0000-00-00' %}

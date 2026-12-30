@@ -66,6 +66,12 @@ test('GitHub Pages renders uploaded Markdown, images, and only published posts',
     translate(slug + '.md', '---\ntitle: 不应展示\nsource_order: 13\n---\n隐藏的正文\n');
   }
   translate('one.md', '---\ntitle: 译稿草稿\ndraft: true\n---\n隐藏的正文\n');
+  const solo = '---\ntitle: "山谷 & 溪水"\ncategory: Essays\nstandalone: true\norder: 10\ndate: "2025-03-04"\ndescription: "独立的中文文章"\npublished: true\n---\n沿溪而行。\n';
+  translate('山谷_溪水.md', solo);
+  translate('two.md', solo); // Same name as an unrelated English post.
+  translate('bad-pair.md', solo.replace('order: 10', 'source_order: 10'));
+  translate('not-published.md', solo.replace('published: true', ''));
+  translate('solo-draft.md', solo.replace('published: true', 'published: true\ndraft: true'));
   build();
 
   const listings = page => [...read(page).matchAll(/<li data-category="([^"]+)">\s*<a href="([^"]+)"/g)]
@@ -79,7 +85,9 @@ test('GitHub Pages renders uploaded Markdown, images, and only published posts',
     ...['four', 'three', 'two', 'one'].map(title => ({ name: title + '.md', title, category: 'Tech' })),
     { name: 'plain.md', title: 'Plain upload', category: 'Essays' }
   ];
-  const links = archive.map(({ name, category }) => [category, 'content/' + name.slice(0, -3) + '.html']);
+  archive.splice(1, 0, { name: '山谷_溪水.md', title: '山谷 & 溪水', category: 'Essays', day: '2025-03-04', standalone: true });
+  const links = archive.map(({ name, category, standalone }) =>
+    [category, (standalone ? 'zh/' : '') + 'content/' + name.slice(0, -3) + '.html']);
   assert.deepEqual(listings('index.html'), links.slice(0, 4));
   assert.deepEqual(listings('writing.html'), links);
   const version = read('index.html').match(/href="assets\/style\.css\?v=(\d+)"/)?.[1];
@@ -92,20 +100,25 @@ test('GitHub Pages renders uploaded Markdown, images, and only published posts',
   const days = archive.map(post => post.day).filter(Boolean);
   assert.deepEqual(dates('writing.html'), days);
   assert.deepEqual(dates('zh/writing.html'), days);
-  assert.deepEqual(listings('zh/writing.html'), links.map(([category, href]) =>
-    [category, href === 'content/older.html' ? href : '../' + href]));
+  const chineseLinks = links.map(([category, href]) =>
+    [category, href === 'content/older.html' || href.startsWith('zh/') ? href.replace(/^zh\//, '') : '../' + href]);
+  assert.deepEqual(listings('zh/writing.html'), chineseLinks);
+  assert.deepEqual(listings('zh/index.html'), chineseLinks.slice(0, 4));
+  assert.match(read('writing.html'), /<span lang="zh-CN">山谷 &amp; 溪水<\/span> <small lang="zh-CN">中文<\/small>/);
+  assert.match(read('zh/writing.html'), /<span class="post-title">山谷 &amp; 溪水<\/span>/);
   assert.ok(read('zh/index.html').includes('同日首篇'));
   assert.ok(read('zh/writing.html').includes('（英文）'));
   assert.deepEqual(dates('index.html'), days.slice(0, 4));
-  for (const { name, day } of archive.filter(item => item.day)) {
-    const article = read('content/' + name.slice(0, -3) + '.html');
+  for (const { name, day, standalone } of archive.filter(item => item.day)) {
+    const article = read((standalone ? 'zh/' : '') + 'content/' + name.slice(0, -3) + '.html');
     assert.ok(article.includes('<time class="publication-date" datetime="' + day + '">'));
   }
   assert.match(read('content/2026-03-04-reprint.html'), /datetime="2024-02-29">February 29, 2024<\/time>/);
   assert.doesNotMatch(read('content/plain.html'), /<time /);
   assert.doesNotMatch(read('about.html'), /<time /);
   for (const [, href] of links) assert.ok(existsSync(join(cwd, 'dist', href)), href);
-  assert.deepEqual(JSON.parse(read('posts.json')), archive.map(({ name, title }) => ({ name, title })));
+  assert.deepEqual(JSON.parse(read('posts.json')), archive.map(({ name, title, standalone }) =>
+    standalone ? { name, title, standalone } : { name, title }));
   const paired = read('content/two-thoughts.html');
   assert.ok(paired.includes('<h1 class="long-title"><span>The path looked clear.</span> <span>The map &amp; compass told another story.</span></h1>'));
   assert.ok(paired.includes('<title>The path looked clear. The map &amp; compass told another story. · treeyeert</title>'));
@@ -165,7 +178,19 @@ test('GitHub Pages renders uploaded Markdown, images, and only published posts',
   assert.equal(socialTags(zh)['og:description'], '中文摘要');
   assert.equal(socialTags(zh)['og:url'], site + '/zh/content/older.html');
   assert.equal(socialTags(zh)['og:title'], '同日首篇');
-  for (const slug of ['hidden', 'draft', 'deleted', 'newer', 'one']) {
+  const standalone = read('zh/content/山谷_溪水.html');
+  assert.match(standalone, /<html lang="zh-CN">/);
+  assert.match(standalone, /<p>沿溪而行。<\/p>/);
+  assert.match(standalone, /2025年3月4日/);
+  assert.doesNotMatch(standalone, /noindex|hreflang=|class="language"/);
+  assert.equal(socialTags(standalone)['og:url'], site + encodeURI('/zh/content/山谷_溪水.html'));
+  assert.equal(socialTags(standalone)['twitter:description'], '独立的中文文章');
+  assert.doesNotMatch(read('content/two.html'), /class="language"/);
+  for (const name of ['scripts/check-post.mjs', 'writer/lib/post-files.mjs']) {
+    cpSync(name, join(cwd, name));
+  }
+  execFileSync(process.execPath, ['scripts/check-post.mjs', '山谷_溪水.md', '--zh'], { cwd });
+  for (const slug of ['hidden', 'draft', 'deleted', 'newer', 'one', 'two', 'bad-pair', 'not-published', 'solo-draft']) {
     const orphan = read('zh/content/' + slug + '.html');
     assert.match(orphan, /name="robots" content="noindex"/);
     assert.doesNotMatch(orphan, /不应展示|隐藏的正文|译稿草稿|og:title|hreflang=|<article>/);
@@ -195,7 +220,7 @@ test('GitHub Pages renders uploaded Markdown, images, and only published posts',
     t.after(() => browser.close());
     const page = await browser.newPage({ offline: true, hasTouch: true, viewport: { width: 320, height: 700 } });
     await page.route('**/*', route => {
-      const path = new URL(route.request().url()).pathname;
+      const path = decodeURI(new URL(route.request().url()).pathname);
       return route.fulfill({ path: join(cwd, 'dist', path) });
     });
     await page.goto('https://site.test/writing.html#Essays');
@@ -276,6 +301,12 @@ test('GitHub Pages renders uploaded Markdown, images, and only published posts',
     await page.locator('.language').tap();
     await page.waitForURL('https://site.test/content/older.html');
     await checkTheme('dark', true);
+    await page.goto('https://site.test/writing.html#Essays');
+    await page.getByText('山谷 & 溪水', { exact: true }).tap();
+    await page.waitForURL('https://site.test' + encodeURI('/zh/content/山谷_溪水.html'));
+    assert.equal(await page.locator('.language').count(), 0);
+    assert.equal(await page.locator('article h1').innerText(), '山谷 & 溪水');
+    assert.equal(await page.locator('article time').innerText(), '2025年3月4日');
   });
 });
 

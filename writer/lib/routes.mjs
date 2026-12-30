@@ -1,6 +1,7 @@
 import { pipeline } from 'node:stream/promises';
 import { appPath, authorizeURL, github, origin, PublicError, random, registration } from './github.mjs';
 import { library } from './library.mjs';
+import { editionLibrary, publishEditions, deleteEditions } from './editions.mjs';
 import { deletePost } from './delete-post.mjs';
 import { deployments } from './deployments.mjs';
 import { session, createSession, lifetime, logout } from './session.mjs';
@@ -68,7 +69,8 @@ export function handler(store, fetcher = fetch) {
   return async function writer(req, res) {
     const { pathname, searchParams: params } = new URL(req.url, origin);
     const action = pathname.split('/').pop();
-    const isPost = ['logout', 'posts', 'library', 'delete-post', 'deployments'].includes(action);
+    const editions = ['edition-library', 'editions', 'edition-delete'].includes(action);
+    const isPost = editions || ['logout', 'posts', 'library', 'delete-post', 'deployments'].includes(action);
     const isApi = action === 'session' || isPost;
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('Referrer-Policy', 'no-referrer');
@@ -99,15 +101,18 @@ export function handler(store, fetcher = fetch) {
         if (!current) return json({ error: 'Sign in with GitHub to continue.' }, 401);
         if (action === 'deployments') return json(await deployments(req.body, { fetcher }));
         try {
-          if (action === 'library' || action === 'delete-post' || req.body?.index === 0) {
+          const upload = action === 'editions' || action === 'posts';
+          if (!upload || req.body?.index === 0 || req.body?.index === req.body?.total - 1) {
             const app = JSON.parse(await store.get(appPath));
             await gh.verify(current.token, app);
           }
-          if (action === 'delete-post') {
-            return json(await deletePost(req.body, { token: current.token, fetcher }));
+          if (action === 'delete-post' || action === 'edition-delete') {
+            const remove = editions ? deleteEditions : deletePost;
+            return json(await remove(req.body, { token: current.token, fetcher }));
           }
-          if (action === 'library') {
-            const result = await library(req.body, { ...current, fetcher });
+          if (action === 'library' || action === 'edition-library') {
+            const read = editions ? editionLibrary : library;
+            const result = await read(req.body, { ...current, fetcher });
             if (result.files) return json(result);
             res.setHeader('X-Post-Bytes', String(result.size));
             if (result.stream) {
@@ -118,10 +123,11 @@ export function handler(store, fetcher = fetch) {
             }
             return send(200, result.text, 'text/plain');
           }
-          return json(await publish(req.body, { ...current, store, fetcher }));
+          const save = editions ? publishEditions : publish;
+          return json(await save(req.body, { ...current, store, fetcher }));
         } catch (error) {
           if (res.headersSent || res.destroyed) return;
-          if (action === 'delete-post' && !(error instanceof PublicError)) throw error;
+          if ((action === 'delete-post' || editions) && !(error instanceof PublicError)) throw error;
           if (error.status === 401) {
             await logout(store, key);
             setCookie(res, sessionCookie, '', 0);

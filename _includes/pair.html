@@ -11,11 +11,22 @@
   {%- assign chinese_path = original.path | prepend: 'zh/' -%}
   {%- assign chinese = site.pages | where: 'path', chinese_path | first -%}
 {%- endif -%}
-{%- if original.draft or original.published == false -%}
-  {%- assign original = nil -%}
-{%- endif -%}
-{%- if chinese.draft or chinese.published == false or original == nil -%}
+{%- if chinese.draft or chinese.published == false -%}
+  {%- assign chinese = nil -%}
+{%- elsif chinese.standalone == true -%}
+  {%- comment -%}
+    Only an explicitly published independent post may live without English.
+    Adding English also converts this file to a translation in the same commit.
+  {%- endcomment -%}
+  {%- if original or chinese.source_order or chinese.published != true -%}
+    {%- assign chinese = nil -%}
+  {%- endif -%}
+{%- elsif original == nil -%}
   {%- assign chinese = nil -%}
 {%- elsif chinese.source_order and chinese.source_order != original.order -%}
+  {%- assign chinese = nil -%}
+{%- endif -%}
+{%- if original.draft or original.published == false -%}
+  {%- assign original = nil -%}
   {%- assign chinese = nil -%}
 {%- endif -%}

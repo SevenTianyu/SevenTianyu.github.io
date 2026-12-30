@@ -1,4 +1,11 @@
-{%- assign posts = site.pages | where: "layout", "article" | where: "dir", "/content/" | where_exp: "item", "item.draft != true" | sort: "name" -%}
+{%- assign articles = site.pages | where: "layout", "article" | where_exp: "item", "item.draft != true" -%}
+{%- assign posts = articles | where: "dir", "/content/" -%}
+{%- assign standalone = articles | where: "dir", "/zh/content/" | where_exp: "item", "item.standalone == true" -%}
+{%- for article in standalone -%}
+  {%- include pair.html item=article -%}
+  {%- if chinese -%}{%- assign posts = posts | push: article -%}{%- endif -%}
+{%- endfor -%}
+{%- assign posts = posts | sort: "name" -%}
 {%- comment -%}
   ISO dates sort chronologically. Break ties with the original editor
   timestamp and then the filename index, keeping undated posts last.

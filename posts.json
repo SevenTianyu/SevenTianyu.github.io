@@ -8,12 +8,12 @@ layout: null
     {%- assign index = key | split: ':' | last | plus: 0 -%}
     {%- assign post = posts[index] -%}
     {%- assign extension = post.name | slice: -3, 3 -%}
-    {%- if post.dir == '/content/' and extension == '.md' and post.published != false and post.draft != true -%}
+    {%- if extension == '.md' and post.published != false and post.draft != true -%}
       {%- assign fallback = post.name | split: '.' | first | replace: '-', ' ' | replace: '_', ' ' -%}
       {%- assign title = post.title | default: fallback | strip_html -%}
       {%- comment -%}GitHub Pages escapes plain Markdown headings before assigning the title.{%- endcomment -%}
       {%- assign title = title | replace: '&quot;', '"' | replace: '&#39;', "'" | replace: '&lt;', '<' | replace: '&gt;', '>' | replace: '&amp;', '&' -%}
-      {{- separator -}}{"name":{{ post.name | jsonify }},"title":{{ title | jsonify }}}
+      {{- separator -}}{"name":{{ post.name | jsonify }},"title":{{ title | jsonify }}{% if post.dir == '/zh/content/' %},"standalone":true{% endif %}}
       {%- assign separator = ',' -%}
     {%- endif -%}
   {%- endfor -%}

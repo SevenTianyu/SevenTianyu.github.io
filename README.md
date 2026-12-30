@@ -14,7 +14,9 @@ After `npm run build`, run `node scripts/check-post.mjs Original.md` to verify a
 
 The public site has two sets of static pages. The original English links still work. [中文](https://seventianyu.github.io/zh/) opens the Chinese edition. Use **中文** or **EN** in the header to switch between paired pages, including the same article. Links keep the current language as you browse. The Writing page also carries over the category and sort order.
 
-Keep one English entry in `content/` and put its Simplified Chinese edition under `zh/content/` with the **same filename**. For example, `content/A_walk.md` pairs with `zh/content/A_walk.md`. Keep the published name even if either title changes. The online writer edits the English entry. Use Git or the publishing skill to maintain the translation. Edits to the English prose do not automatically update the Chinese text.
+The [online writer](https://treeyeert-writer.vercel.app/) groups the two versions under one file name. Choose **English** or **中文** to write, paste images, import Markdown and edit the link preview for that language. Switch tabs without leaving the editor. The two texts are independent. Provide your own translation or ask the publishing skill to prepare one. The writer keeps the tabs in memory until you leave. **Download** and **Copy** apply to the selected tab.
+
+For a pair, `content/A_walk.md` and `zh/content/A_walk.md` must have the same name. Keep this name when either title changes.
 
 Use this front matter above the Chinese Markdown body.
 
@@ -29,7 +31,7 @@ image_alt: "蓝色等高线勾勒出山坡，一条橘红色小径向上延伸�
 
 Copy the actual numeric `order` from the English file into `source_order`. Omit it only if the original has no order. This guards against pairing with a different post reusing a filename. Both versions share publication date, category and sort position. They share the original cover unless the Chinese file supplies its own `image`. For body images shared across languages, use site-root paths such as `/assets/posts/a-walk/view.webp` or the existing inline Markdown images.
 
-Only the English entry goes into the writer index. The Chinese archive labels untranslated posts **（英文）** and links to the original. A missing, unpublished or draft original suppresses the translated page content and sharing tags. Deletion in the writer removes the English file only. Delete the corresponding translation from Git too if you want to remove its source.
+Each article has one record in `posts.json`. A post in only one language is labeled in the other archive and links to the available version. A translation without its matching English file stays hidden. To publish Chinese first, select **中文** and leave English blank. The writer saves a complete article in `zh/content/` with `standalone: true` after the category, its own `order`, date and `published: true`. The writer can add the English version later at the same filename. In that single commit it transfers the shared metadata to English and converts the Chinese file to the translation format above.
 
 Review imported Markdown before publishing. GitHub Pages runs Liquid in Markdown pages, even in code examples. Use `{% raw %}` and `{% endraw %}` around examples that need literal Liquid syntax.
 
@@ -38,9 +40,9 @@ After building, run `node scripts/check-post.mjs A_walk.md` and `node scripts/ch
 ## Publish from the browser
 
 1. Open [the online editor](https://seventianyu.github.io/write.html). Choose **Sign in with GitHub** and follow the instructions below. Only SevenTianyu can publish.
-2. Enter a title, choose Essays, Books or Tech, and write. Paste screenshots directly in the body or choose **Add images**. Edit the words in the first pair of brackets to describe each image.
+2. Choose a language. Enter a title and body or use **Open .md**. Choose Essays, Books or Tech. Paste screenshots in the body or choose **Add images**. Edit the words in the first pair of brackets to describe each image. For a bilingual article, switch to the other language and repeat. The first imported file sets the shared date and category. Check the file name before publishing.
 3. Check **Publication date**. New posts default to today in Beijing (UTC+8). For an older piece, choose the day it first appeared. The date sets the displayed day and reading order. Publishing starts as soon as you click **Publish**, even if you choose a future date.
-4. Click **Publish**. The editor saves the Markdown and embedded images together in `content/` on `main`. A successful commit starts a GitHub Pages build. When Pages finishes, click **View post**.
+4. Choose **Publish both** for two languages or **Publish** for one. The writer sends one commit with the Markdown and embedded images to `main`, starting one GitHub Pages build. Each version can be up to 25 MiB. Follow its status until **Live**, then open the article links.
 
 The homepage shows the four newest posts by publication date. In [Writing](https://seventianyu.github.io/writing.html), choose **Newest** or **Oldest** to change the order. You can also filter by category. To correct a date, choose **Open published** in the editor, select the article, click **Edit post**, change **Publication date** and click **Publish changes**. The URL stays the same.
 
@@ -52,19 +54,19 @@ After a publish, edit or deletion, the editor tracks that specific commit. It ch
 
 During a deployment, the tab keeps the public commit ID and tracking start time in session storage so a reload can resume the check. This does not save your draft. After 15 minutes of waiting, use **Refresh** to check again.
 
-New posts get their file name from the title. For example, **Hello, GitHub! 你好** becomes `Hello_GitHub_你好.md`. The editor preserves capitalization and combines runs of punctuation and spaces into one underscore. You can override the name or click **Use title** to follow the title again. For very long titles, only the file name is shortened to leave room for the GitHub Pages `.html` extension. The full title stays in the article.
+New posts get their file name from the English title when available, otherwise from the Chinese title. For example, **Hello, GitHub! 你好** becomes `Hello_GitHub_你好.md`. The editor preserves capitalization and combines runs of punctuation and spaces into one underscore. You can override the name or click **Use title** to follow the title again. For very long titles, only the file name is shortened to leave room for the GitHub Pages `.html` extension. The full title stays in the article.
 
 To revise an article, choose **Open published**, select its title and click **Edit post**. Make your edits and click **Publish changes**. The file name is read-only while editing. The editor keeps the same link even when you change the title. To start a separate article, choose **New post**.
 
-If you edited a local Markdown copy, first open the published article. Choose **Import .md** to load your changes into that article, review them, then click **Publish changes**. Opening a file in a blank editor uses **Publish as new** and asks for confirmation before creating a separate article.
+To add a translation, open the published article and fill the empty tab. Use **Import .md** on either tab to replace its text from a local file. Unspecified preview fields, shared settings and the other version are preserved. Click **Publish changes** once. Both versions are checked for concurrent changes. An incomplete version blocks publication. Clearing a tab cannot delete a post.
 
 The hosted editor loads posts through your signed-in session. The list uses the public titles from the latest Pages build and falls back to file names while a build is pending or the title index is unavailable. If loading fails, choose **Retry** to refresh the list. If the file has changed elsewhere, download your edits before reopening the latest version. The editor rejects conflicting writes.
 
 ### Delete a published post
 
-Sign in to the hosted editor and choose **Open published**. Select the post and click **Delete…**. Check both the title and the file name before choosing **Delete post**. The editor checks the exact file version again. If it has changed, refresh the list and review it first.
+Choose **Open published** and select a post. Click **Delete…** and check the title and file name. For a pair choose **English only**, **Chinese only** or **Both versions** and confirm. When English is removed, the writer keeps Chinese live at its original URL with the date, category and effective cover. Both file versions are checked again before the removal.
 
-The post disappears from the site when GitHub Pages finishes rebuilding. Its old link stops working. The deletion removes the Markdown file, including any embedded images. Earlier versions remain in Git history, and separately uploaded images stay in the repository. If the deleted post is open in the editor, the text stays in the tab as a local draft. Choose **Download .md** before leaving to keep that copy.
+Removed links stop working after the Pages build. Earlier versions remain in Git history, and separately uploaded images stay in the repository. If the post was open, the text stays in the tab as a local draft. Download any edits you want to keep from each tab before leaving. Reopen a surviving version from the list before editing it.
 
 ### Owner setup
 
@@ -74,7 +76,7 @@ The post disappears from the site when GitHub Pages finishes rebuilding. Its old
 
 If you start signing in after writing, the editor opens a separate tab. Return to the original tab to finish your post. Signing in never publishes automatically.
 
-The [original editor link](https://seventianyu.github.io/write.html) forwards to the [hosted editor](https://treeyeert-writer.vercel.app/). The [token editor](https://seventianyu.github.io/write.html?token) remains available as an optional fallback. It accepts a fine-grained token for this repository only and keeps it in page memory. Never put credentials in articles, source files, URLs or messages.
+The [original editor link](https://seventianyu.github.io/write.html) forwards to the [hosted editor](https://treeyeert-writer.vercel.app/). The [token editor](https://seventianyu.github.io/write.html?token) remains available as an English-only fallback. Use the hosted editor for bilingual and Chinese posts. It accepts a fine-grained token for this repository only and keeps it in page memory. Never put credentials in articles, source files, URLs or messages.
 
 ### Local drafts and manual upload
 
@@ -150,7 +152,7 @@ The offline editor supports writing, downloading and opening files. Publishing i
 
 ## Maintaining the sign-in service
 
-GitHub Pages serves the public site. The editor and its API run together on the production origin `https://treeyeert-writer.vercel.app`. GitHub's manifest flow registers a private GitHub App. The server checks the numeric account ID and repository ID, verifies the installation is scoped to just this site, and writes only Markdown files under `content/` on `main`. The login flow uses state and PKCE. Sign-out clears the secure HttpOnly cookie and removes the corresponding server record.
+GitHub Pages serves the public site. The editor and its API run together on the production origin `https://treeyeert-writer.vercel.app`. GitHub's manifest flow registers a private GitHub App. The server checks the numeric account ID and repository ID, verifies the installation is scoped to just this site, and writes only Markdown files under `content/` and `zh/content/` on `main`. The login flow uses state and PKCE. Sign-out clears the secure HttpOnly cookie and removes the corresponding server record.
 
 The Vercel project uses a private Blob store for app configuration, encrypted sessions and temporary upload parts. The server discards the app private key and webhook secret. The OAuth client secret stays in private storage. The browser receives an opaque session cookie. GitHub user tokens are encrypted in storage using the per-session browser secret. The session has a fixed 30-day limit even when the GitHub access token refreshes. Large uploads are split into pieces and cleaned up on completion. Incomplete uploads have a one-day storage TTL, with expiry processed daily.
 

@@ -241,7 +241,8 @@ test('editor POST routes require same origin, host, POST, JSON and the editor he
   const f = fixture();
   assert.equal((await f.request('posts', 'POST', post)).status, 401);
   assert.equal((await f.login()).status, 303);
-  for (const path of ['posts', 'library', 'delete-post', 'deployments', 'logout']) {
+  for (const path of ['posts', 'library', 'delete-post', 'deployments', 'logout',
+    'editions', 'edition-library', 'edition-delete']) {
     assert.equal((await f.request(path)).status, 405);
     for (const override of [
       { origin: undefined }, { origin: 'https://elsewhere.example' }, { host: 'elsewhere.example' },
@@ -252,6 +253,32 @@ test('editor POST routes require same origin, host, POST, JSON and the editor he
   }
   assert.equal(await f.authenticated(), true);
   assert.equal(f.requests.length, 4);
+});
+
+test('editions require sign-in and recheck repository access before reading or committing', async () => {
+  const f = fixture();
+  const requests = [
+    ['editions', { index: 0, total: 2 }], ['editions', { index: 1, total: 2 }],
+    ['edition-library', {}], ['edition-delete', { confirm: true }]
+  ];
+  for (const [path, body] of requests) assert.equal((await f.request(path, 'POST', post, body)).status, 401);
+  assert.equal((await f.login()).status, 303);
+  f.responses['/user'].id = 1;
+  for (const [path, body] of requests) assert.equal((await f.request(path, 'POST', post, body)).status, 403);
+  f.responses['/user'].id = owner.id;
+  const installation = f.responses['/user/installations?per_page=100'].installations[0];
+  installation.repository_selection = 'all';
+  for (const [path, body] of requests) assert.equal((await f.request(path, 'POST', post, body)).status, 403);
+  assert(!f.requests.some(r => r.url.includes('/repos/')));
+  installation.repository_selection = 'selected';
+  const tree = '/repos/SevenTianyu/SevenTianyu.github.io/git/trees/main?recursive=1';
+  f.responses[tree] = { sha: 'a'.repeat(40), tree: [], truncated: false };
+  assert.deepEqual(JSON.parse((await f.request('edition-library', 'POST', post, {})).body), { files: [] });
+  f.responses[tree] = new Response(credentials.access_token, { status: 401 });
+  const revoked = await f.request('edition-library', 'POST', post, {});
+  assert.equal(revoked.status, 401);
+  assert(!revoked.body.includes(credentials.access_token));
+  assert.equal(await f.authenticated(), false);
 });
 
 const directory = '/repos/SevenTianyu/SevenTianyu.github.io/contents/content';

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'sha256-5aJ60OIYg+cCmix/lKgM1CFp2reZRy2hTOPFKCROXNw='; style-src 'unsafe-inline'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'sha256-3rNp1yLoCFzuN59Lhuf9Wt6pugULt38kRBbfQImy+dw='; style-src 'unsafe-inline'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow">
   <title>Write a post · treeyeert</title>
@@ -31,6 +31,35 @@
     ::placeholder { color: #687383; opacity: 1; }
     [hidden] { display: none !important; }
     #title { font-size: 21px; }
+    .edition-row {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 7px 18px; margin: 0 0 16px;
+    }
+    .languages {
+      display: grid; grid-template-columns: 1fr 1fr; position: relative;
+      background: #f0efe8; border-radius: 24px; padding: 3px;
+    }
+    .languages::before {
+      content: ""; position: absolute; inset: 3px 50% 3px 3px;
+      background: #fcfbf6; box-shadow: 0 1px 4px #202c3c20; border-radius: 24px;
+    }
+    .languages:has(#lang-zh[aria-pressed=true])::before { transform: translateX(100%); }
+    @media (prefers-reduced-motion: no-preference) {
+      .languages::before { transition: transform .25s cubic-bezier(.22, 1, .36, 1); }
+    }
+    .languages button {
+      position: relative; min-height: 38px; min-width: 95px; padding: 0 14px;
+      border-radius: 20px; color: #576274; font-size: 15px;
+    }
+    .languages [aria-pressed=true] { color: #183865; font-weight: 550; }
+    .languages button[data-filled]::before {
+      content: ""; display: inline-block; width: 6px; height: 6px;
+      background: #dd5b34; border-radius: 50%; margin: 0 7px 3px 0;
+    }
+    #edition-summary { margin: 0; font-size: 13px; }
+    #delete-editions { display: grid; gap: 8px; margin-block: 14px; }
+    #delete-editions label { font-weight: 400; }
+    #delete-editions legend { margin-bottom: 6px; }
     .post-info {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
       gap: 10px 22px; margin: 18px 0 22px;
@@ -167,7 +196,7 @@
       </div>
       <input hidden id="source" type="file" accept=".md,text/markdown">
     </div>
-    <p>Write in Markdown, paste images, then publish or download before leaving.</p>
+    <p id="intro">Write in English, Chinese or both. Each version has its own text and images.</p>
     <div class="account" hidden>
       <span id="identity" role="status">Only SevenTianyu can publish.</span>
       <button id="connect" type="button">Connect GitHub</button>
@@ -184,6 +213,13 @@
     </details>
     <p id="file-status" role="status"></p>
     <form autocomplete="off" novalidate>
+      <div id="edition-row" class="edition-row">
+        <div class="languages" role="group" aria-label="Edit language">
+          <button type="button" id="lang-en" aria-pressed="true">English</button>
+          <button type="button" id="lang-zh" aria-pressed="false" lang="zh-CN">中文</button>
+        </div>
+        <p id="edition-summary" role="status"></p>
+      </div>
       <label for="title">Title</label>
       <input type="text" id="title" placeholder="Post title" required>
       <div class="post-info">
@@ -210,7 +246,7 @@
       </div>
       <details id="sharing">
         <summary>Link preview <small>Optional</small></summary>
-        <p>Leave these blank to use an excerpt and the site’s default image.</p>
+        <p id="preview-default">Leave these blank to use an excerpt and the site’s default image.</p>
         <label for="description">Description</label>
         <input type="text" id="description" placeholder="A short summary of the post">
         <label for="image">Image path or URL</label>
@@ -276,7 +312,13 @@
       <h2 id="delete-heading">Delete this post?</h2>
       <p id="delete-title"></p>
       <p id="delete-file"></p>
-      <p id="delete-help">This removes the Markdown file from GitHub. Its link will stop working after the site rebuilds. Earlier versions remain in Git history.</p>
+      <fieldset id="delete-editions" hidden>
+        <legend>Remove from the site</legend>
+        <label><input type="radio" name="remove-edition" value="en">English only</label>
+        <label><input type="radio" name="remove-edition" value="zh">Chinese only</label>
+        <label><input type="radio" name="remove-edition" value="both">Both versions</label>
+      </fieldset>
+      <p id="delete-help"></p>
       <p id="delete-status" role="status"></p>
       <div class="actions">
         <button type="button" id="cancel-delete" autofocus>Cancel</button>
@@ -395,7 +437,7 @@
     const imageStatus = document.getElementById('image-status');
     const previews = document.getElementById('previews');
     const altHelp = document.getElementById('alt-help');
-    const images = new Map();
+    let images = new Map();
     let sequence = 0;
     const source = document.getElementById('source');
     const openButton = document.getElementById('open');
@@ -422,6 +464,65 @@
     let saving = false;
     let deleting = false;
 
+    const languages = ['en', 'zh'];
+    const languageName = { en: 'English', zh: 'Chinese' };
+    let active = 'en';
+    let editions = { en: edition(), zh: edition() };
+    byId('edition-row').hidden = tokenMode;
+    if (tokenMode) byId('intro').textContent = 'English only. Use the signed-in editor to publish English and Chinese together.';
+
+    function edition(post) {
+      const { meta = {}, content = '', photos = [] } = post || {};
+      const record = { title: meta.title || '', body: content, images: new Map(), sequence: 0 };
+      for (const key of previewKeys) record[key] = meta[key] || '';
+      for (const [id, data] of photos) registerImage(id, data, record.images);
+      return record;
+    }
+
+    function capture() {
+      const record = editions[active];
+      Object.assign(record, { title: title.value, body: body.value, sequence,
+        start: body.selectionStart, end: body.selectionEnd, scroll: body.scrollTop, sharing: byId('sharing').open });
+      for (const key of previewKeys) record[key] = byId(key).value;
+    }
+
+    function filled(lang) {
+      const record = editions[lang];
+      return Boolean(record.title.trim() || record.body.trim() || previewKeys.some(key => record[key].trim()));
+    }
+
+    function showEdition(lang) {
+      active = lang;
+      const record = editions[lang];
+      for (const key of ['title', 'body', ...previewKeys]) {
+        const field = byId(key);
+        field.lang = active === 'zh' ? 'zh-CN' : 'en';
+        field.value = record[key];
+        field.setCustomValidity('');
+      }
+      byId('sharing').open = !!record.sharing;
+      images = record.images;
+      sequence = record.sequence;
+      updatePreviews();
+      body.setSelectionRange(record.start ?? body.value.length, record.end ?? body.value.length);
+      body.scrollTop = record.scroll || 0;
+      fileStatus.textContent = imageStatus.textContent = '';
+      manual.hidden = true;
+      manual.value = '';
+      showStatus('');
+      syncName();
+      controls();
+    }
+
+    for (const lang of languages) {
+      byId('lang-' + lang).addEventListener('click', () => {
+        if (tokenMode || active === lang || saving || deleting || body.readOnly) return;
+        capture();
+        showEdition(lang);
+      });
+    }
+    images = editions.en.images;
+
     function controls() {
       const busy = saving || deleting || body.readOnly;
       const editing = Boolean(revision);
@@ -430,22 +531,38 @@
       byId('disconnect').hidden = byId('open-published').hidden = !signedIn;
       byId('identity').textContent = accountNote || (signedIn
         ? (writer ? 'Signed in as SevenTianyu' : 'Connected as SevenTianyu') : 'Only SevenTianyu can publish.');
-      byId('token-option').hidden = !writer || signedIn || draft.checked;
-      byId('new-post').hidden = !editing && !imported;
+      byId('token-option').hidden = !writer || signedIn || draft.checked || active === 'zh' || filled('zh');
+      byId('new-post').hidden = !editing && !imported && !unsaved && !draft.checked;
       openButton.textContent = editing ? 'Import .md' : 'Open .md';
       byId('offline').hidden = online;
       document.querySelector('.account').hidden = publish.hidden = !online;
       byId('visibility').textContent = draft.checked
         ? 'Drafts are for local download only. Uncheck this box to publish.'
         : 'Published posts and their images are public on the site and in GitHub history.';
-      byId('fallback').hidden = draft.checked;
+      byId('fallback').hidden = draft.checked || active === 'zh' || filled('zh');
       for (const el of document.querySelectorAll('main > form button, .tools button, .account button')) {
         el.disabled = busy;
       }
       const checking = writer && (signingOut || authenticated === null);
       if (checking) byId('connect').disabled = byId('disconnect').disabled = byId('open-published').disabled = true;
       publish.disabled = busy || draft.checked || checking;
-      publish.textContent = saving ? 'Publishing…' : editing ? 'Publish changes' : imported ? 'Publish as new' : 'Publish';
+      const en = filled('en'), zh = filled('zh');
+      for (const lang of languages) {
+        const button = byId('lang-' + lang);
+        button.setAttribute('aria-pressed', active === lang);
+        button.toggleAttribute('data-filled', filled(lang));
+      }
+      const incomplete = languages.find(lang => (filled(lang) || revision?.base[lang]) &&
+        !(editions[lang].title.trim() && editions[lang].body.trim()));
+      const download = form.querySelector('[type=submit]');
+      download.textContent = (en && zh) ? 'Download ' + (active === 'en' ? 'EN' : '中文') + ' .md' : 'Download .md';
+      byId('copy').textContent = en && zh ? 'Copy ' + (active === 'en' ? 'EN' : '中文') + ' Markdown' : 'Copy Markdown';
+      byId('edition-summary').textContent = incomplete ? 'Finish the ' + languageName[incomplete] + ' version'
+        : en && zh ? 'Both languages · One post' : en ? 'English only' : zh ? 'Chinese only' : 'Shared date, category and file name';
+      byId('preview-default').textContent = active === 'zh' && en
+        ? 'Leave these blank to use a Chinese excerpt and the English cover.'
+        : 'Leave these blank to use an excerpt and the site’s default image.';
+      publish.textContent = saving ? 'Publishing…' : editing ? 'Publish changes' : en && zh ? 'Publish both' : imported ? 'Publish as new' : 'Publish';
       form.querySelector('[type=submit]').classList.toggle('primary', draft.checked || !online);
     }
 
@@ -458,60 +575,45 @@
       statusLine.textContent = message;
     }
 
-    function loadEditor(name, post, sha, replacing = false) {
+    function loadEditor(name, posts, base) {
       if (saving || deleting || body.readOnly || (unsaved && !confirm('Replace your unsaved changes?'))) return false;
-      const { meta, content, photos } = post;
-      if (!replacing) {
-        order = meta.order || null;
-        revision = sha ? { name, sha } : null;
-        imported = !sha && !!name;
-        // Preserve genuinely undated published posts. New local files start today.
-        const prefix = name.slice(0, 10);
-        const inferred = /^[1-9]\d{12}$/.test(order) ? postDate(order)
-          : validPostDate(prefix) ? prefix : sha ? '' : postDate();
-        publicationDate.value = meta.date ?? inferred;
-      } else if (meta.date) {
-        publicationDate.value = meta.date;
+      const { meta } = posts.en || posts.zh;
+      const lang = posts.en ? 'en' : 'zh';
+      if (base && posts.zh && (posts.en ? posts.zh.meta.standalone ||
+          (posts.zh.meta.source_order && posts.zh.meta.source_order !== meta.order) :
+          meta.standalone !== 'true' || meta.source_order)) {
+        throw new EditorError('These files do not form a matching post. Check their pairing on GitHub.');
       }
+      editions = { en: edition(posts.en), zh: edition(posts.zh) };
+      order = meta.order || meta.source_order || (base || meta.published === 'true' ? null : Date.now());
+      revision = base ? { name, base } : null;
+      imported = !base && !!name;
+      // Preserve genuinely undated published posts. New local files start today.
+      const prefix = name.slice(0, 10);
+      const inferred = /^[1-9]\d{12}$/.test(meta.order) ? postDate(meta.order)
+        : validPostDate(prefix) ? prefix : base ? '' : postDate();
+      publicationDate.value = meta.date ?? inferred;
       publicationDate.required = !!publicationDate.value;
       publicationDate.setCustomValidity('');
-      title.value = meta.title || '';
-      body.value = content;
-      // A published URL stays fixed. A new draft can follow title edits.
       const localName = name.replace(/\.md$/i, '');
       customName = imported && !!localName && validPostName(localName + '.md') &&
-        !/^note-\d+$/.test(localName) && localName !== fitStem(titleStem(title.value));
+        !/^note-\d+$/.test(localName) && localName !== fitStem(titleStem(meta.title || ''));
       slug.value = customName ? localName : '';
-      syncName();
+      slug.setCustomValidity('');
       category.value = meta.category || 'Essays';
       draft.checked = meta.published === 'false';
-      // Importing a new body into an existing post keeps unspecified preview fields.
-      for (const key of previewKeys) {
-        if (!replacing || Object.hasOwn(meta, key)) byId(key).value = meta[key] ?? '';
-        byId(key).setCustomValidity('');
-      }
-      byId('sharing').open = false;
-      images.clear();
-      sequence = 0;
-      for (const [id, data] of photos) registerImage(id, data);
-      updatePreviews();
-      if (revision && !replacing) revision.text = markdown();
-      unsaved = replacing;
-      fileStatus.textContent = imageStatus.textContent = '';
-      manual.hidden = true;
-      manual.value = '';
-      showStatus('');
+      unsaved = false;
+      showEdition(lang);
+      if (revision) revision.texts = serializeEditions();
       clearResult();
-      controls();
-      body.setSelectionRange(body.value.length, body.value.length);
       return true;
     }
 
     byId('new-post').addEventListener('click', () => {
-      if (loadEditor('', { meta: { order: Date.now() }, content: '', photos: [] })) title.focus();
+      if (loadEditor('', { en: { meta: {} } })) title.focus();
     });
 
-    function registerImage(id, data) {
+    function registerImage(id, data, collection = images) {
       const figure = document.createElement('figure');
       const img = new Image();
       img.alt = '';
@@ -519,7 +621,7 @@
       const caption = document.createElement('figcaption');
       caption.textContent = id;
       figure.append(img, caption);
-      images.set(id, { data, figure });
+      collection.set(id, { data, figure });
     }
 
     // Recognize this editor's header. Leave unfamiliar YAML untouched on disk.
@@ -530,7 +632,7 @@
         const header = content.match(/^--- *\n([\s\S]*?)\n--- *(?:\n|$)/);
         if (!header) throw new Error();
         for (const line of header[1].split('\n').filter(line => line.trim())) {
-          const field = line.match(/^(title|category|order|date|description|image|image_alt|published):\s*(.*?)\s*$/);
+          const field = line.match(/^(title|category|order|source_order|standalone|date|description|image|image_alt|published):\s*(.*?)\s*$/);
           if (!field || Object.hasOwn(meta, field[1])) throw new Error();
           const [, key, value] = field;
           if (!value && !previewKeys.includes(key)) throw new Error();
@@ -541,7 +643,8 @@
           if (!validPostText(meta[key])) throw new Error();
         }
         if (meta.category && !['Tech','Essays','Books'].includes(meta.category)) throw new Error();
-        if (meta.order && !/^\d{1,15}$/.test(meta.order)) throw new Error();
+        if ([meta.order, meta.source_order].some(id => id && !/^\d{1,15}$/.test(id))) throw new Error();
+        if (meta.standalone && meta.standalone !== 'true') throw new Error();
         if (Object.hasOwn(meta, 'date') && !validPostDate(meta.date)) {
           throw new EditorError('Use a valid publication date in YYYY-MM-DD format.');
         }
@@ -572,7 +675,7 @@
       const file = source.files[0];
       source.value = '';
       if (!file || body.readOnly || saving || deleting) return;
-      const target = revision;
+      const target = revision, lang = active, current = editions;
       let post;
       try {
         post = parseFile(new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()));
@@ -581,9 +684,37 @@
           'Could not open this file. Use a plain UTF-8 Markdown file or a download from this editor. You can upload custom front matter directly to GitHub.';
         return;
       }
-      if (target !== revision || saving || deleting) return;
-      if (target && !confirm('Import this file into ' + target.name + '? The link will stay the same. You can review the changes before publishing.')) return;
-      if (loadEditor(file.name, post, undefined, Boolean(target))) body.focus();
+      if (target !== revision || active !== lang || current !== editions || saving || deleting || body.readOnly) return;
+      capture();
+      const chinese = post.meta.source_order || post.meta.standalone;
+      const sibling = filled(lang === 'en' ? 'zh' : 'en');
+      if (chinese && (tokenMode || (lang === 'en' && (target || sibling || filled('en'))))) {
+        fileStatus.textContent = 'Open this file in the Chinese tab of the bilingual editor.';
+        return;
+      }
+      if (!target && !sibling) {
+        if (loadEditor(file.name, { [chinese ? 'zh' : lang]: post })) body.focus();
+        return;
+      }
+      const importDate = !sibling && post.meta.date;
+      const notice = importDate ? 'The publication date will be ' + importDate + '.' :
+        'The shared file name, category and date will stay the same.';
+      if (filled(lang) && !confirm('Replace the ' + languageName[lang] + ' version of ' + filename() + '? ' + notice)) return;
+      if (importDate) {
+        publicationDate.value = importDate;
+        publicationDate.required = true;
+        publicationDate.setCustomValidity('');
+      }
+      const replacement = edition(post);
+      for (const key of previewKeys) {
+        if (!Object.hasOwn(post.meta, key)) replacement[key] = editions[lang][key];
+      }
+      editions[lang] = replacement;
+      if (post.meta.published === 'false') draft.checked = true;
+      unsaved = true;
+      showEdition(lang);
+      clearResult();
+      body.focus();
     });
 
     async function encodeImage(file) {
@@ -611,10 +742,10 @@
       return webp;
     }
 
-    function usedImages() {
-      const refs = new Set(Array.from(body.value.matchAll(/!\[[^\n]*?\]\[(image-\d+)\]/gi),
+    function usedImages(text = body.value, collection = images) {
+      const refs = new Set(Array.from(text.matchAll(/!\[[^\n]*?\]\[(image-\d+)\]/gi),
         match => match[1].toLowerCase()));
-      return [...images].filter(([id]) => refs.has(id));
+      return [...collection].filter(([id]) => refs.has(id));
     }
 
     function updatePreviews() {
@@ -684,7 +815,7 @@
       }
       const typed = slug.value.trim().replace(/\.md$/i, '');
       if (!typed) customName = false;
-      let stem = titleStem(title.value);
+      let stem = titleStem(editions.en.title.trim() || editions.zh.title);
       if (customName) stem = validPostName(typed + '.md') ? typed : titleStem(typed);
       const fitted = fitStem(stem);
       if (!typing) slug.value = fitted;
@@ -707,45 +838,63 @@
       controls();
     });
 
-    function markdown() {
-      if (saving || body.readOnly) return;
-      syncName();
-      title.setCustomValidity(title.value.trim() && validPostText(title.value) ? '' : 'Enter a single-line title.');
+    function serialize(lang) {
+      const record = editions[lang];
+      const translation = lang === 'zh' && filled('en');
+      const preview = previewKeys.filter(key => record[key].trim())
+        .map(key => key + ': ' + JSON.stringify(record[key].trim()));
+      const definitions = usedImages(record.body, record.images).map(([id, image]) => '[' + id + ']: ' + image.data);
+      const text = definitions.length ? record.body.trimEnd() + '\n\n' + definitions.join('\n') : record.body;
       const day = publicationDate.value;
-      publicationDate.setCustomValidity((publicationDate.required || day) && !validPostDate(day)
-        ? 'Choose a valid publication date.' : '');
-      body.setCustomValidity(body.value.trim() ? '' : 'Write the body of your post.');
-      slug.setCustomValidity(title.value.trim() && !validPostName(filename()) ? 'Enter a file name.' : '');
-      const preview = [];
-      for (const key of previewKeys) {
-        const field = byId(key);
-        const value = field.value.trim();
-        field.setCustomValidity('');
-        if (!value) continue;
-        if (!validPostText(value)) field.setCustomValidity('Use a single line of text.');
-        if (key === 'image' && !validPreviewImage(value)) {
-          field.setCustomValidity('Use a site image path or HTTPS image URL.');
-        }
-        if (!field.validity.valid) byId('sharing').open = true;
-        preview.push(key + ': ' + JSON.stringify(value));
-      }
-      if (!form.reportValidity()) return;
-      const definitions = usedImages().map(([id, image]) => '[' + id + ']: ' + image.data);
-      const text = definitions.length ? body.value.trimEnd() + '\n\n' + definitions.join('\n') : body.value;
       return [
         '---',
-        'title: ' + JSON.stringify(title.value.trim()),
-        'category: ' + category.value,
-        ...(order ? ['order: ' + order] : []),
-        ...(day ? ['date: ' + JSON.stringify(day)] : []),
+        'title: ' + JSON.stringify(record.title.trim()),
+        ...(!translation ? ['category: ' + category.value] : []),
+        ...(lang === 'zh' && !translation ? ['standalone: true'] : []),
+        ...(order ? [(translation ? 'source_order: ' : 'order: ') + order] : []),
+        ...(day && !translation ? ['date: ' + JSON.stringify(day)] : []),
         ...preview,
-        'published: ' + !draft.checked,
+        ...(!translation || draft.checked ? ['published: ' + !draft.checked] : []),
         '---', '', text, ''
       ].join('\n');
     }
 
+    function serializeEditions() {
+      return { en: filled('en') ? serialize('en') : '', zh: filled('zh') ? serialize('zh') : '' };
+    }
+
+    function validateEdition(lang) {
+      const record = editions[lang];
+      const problems = {};
+      if (!record.title.trim() || !validPostText(record.title)) problems.title = 'Enter a single-line title.';
+      if (!record.body.trim()) problems.body = 'Write the body of your post.';
+      for (const key of previewKeys) {
+        const value = record[key].trim();
+        if (!value) continue;
+        if (!validPostText(value)) problems[key] = 'Use a single line of text.';
+        if (key === 'image' && !validPreviewImage(value)) problems[key] = 'Use a site image path or HTTPS image URL.';
+      }
+      if (Object.keys(problems).length && active !== lang) showEdition(lang);
+      if (active !== lang) return true;
+      for (const key of ['title', 'body', ...previewKeys]) byId(key).setCustomValidity(problems[key] || '');
+      if (previewKeys.some(key => problems[key])) byId('sharing').open = true;
+      const day = publicationDate.value;
+      publicationDate.setCustomValidity((publicationDate.required || day) && !validPostDate(day)
+        ? 'Choose a valid publication date.' : '');
+      slug.setCustomValidity(title.value.trim() && !validPostName(filename()) ? 'Enter a file name.' : '');
+      return form.reportValidity();
+    }
+
+    function markdown() {
+      if (saving || deleting || body.readOnly) return;
+      capture();
+      syncName();
+      if (validateEdition(active)) return serialize(active);
+    }
+
     form.addEventListener('input', (event) => {
       unsaved = true;
+      capture();
       event.target.setCustomValidity('');
       showStatus('');
       if (event.target === title && !customName && !revision) syncName();
@@ -754,7 +903,7 @@
         syncName(true);
       }
       if (event.target === slug || event.target === draft) clearResult();
-      if (event.target === draft || event.target === slug) controls();
+      controls();
       manual.hidden = true;
     });
     form.addEventListener('submit', (event) => {
@@ -765,7 +914,7 @@
       link.href = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
       link.download = filename();
       link.click();
-      unsaved = false;
+      if (!filled(active === 'en' ? 'zh' : 'en')) unsaved = false;
       setTimeout(() => URL.revokeObjectURL(link.href), 30000);
       showStatus('Check your downloads for ' + link.download);
     });
@@ -867,7 +1016,7 @@
         setSession(false);
         throw new EditorError('Your session expired. Sign in again to continue.');
       }
-      if (response.ok && endpoint === 'library' && data.name) {
+      if (response.ok && endpoint === 'edition-library' && data.name) {
         const bytes = await response.arrayBuffer();
         const size = response.headers.get('X-Post-Bytes');
         if (!response.headers.get('Content-Type')?.startsWith('text/plain') ||
@@ -953,7 +1102,7 @@
     function signIn(thenPublish) {
       if (!online || connected() || saving || connecting || signingOut) return;
       if (writer) {
-        if (unsaved || title.value || body.value || slug.value || draft.checked || category.value !== 'Essays' || images.size) {
+        if (unsaved || filled('en') || filled('zh') || title.value || body.value || slug.value || draft.checked || category.value !== 'Essays' || images.size) {
           window.open('/api/login?popup=1', '_blank', 'noopener,noreferrer');
           accountNote = 'Sign in on the new tab, then return here.';
           controls();
@@ -1024,6 +1173,16 @@
       list.disabled = true;
     }
 
+    function versions(radio) {
+      return { en: radio.dataset.en || null, zh: radio.dataset.zh || null };
+    }
+
+    function labelEditions(radio, label, { en, zh }) {
+      radio.dataset.en = en || '';
+      radio.dataset.zh = zh || '';
+      label.textContent = radio.value + (writer ? ' · ' + (en && zh ? 'English + 中文' : zh ? '中文' : 'English') : '');
+    }
+
     // An earlier request may finish after the dialog has been closed and reopened.
     async function refreshLibrary() {
       if (!connected() || saving || signingOut || deleting) return;
@@ -1037,25 +1196,26 @@
       list.disabled = loadPost.disabled = true;
       libraryStatus.textContent = 'Looking up posts…';
       try {
-        const files = writer ? (await writerApi('library', {})).files
+        const files = writer ? (await writerApi('edition-library', {})).files
           : await withTitles(await request(directory + '?ref=main'), fetch);
         if (version !== libraryRequest || !library.open) return;
         if (!Array.isArray(files)) throw new EditorError('Could not load the list of posts. Please retry.');
         for (const file of files) {
-          if (file?.type !== 'file' || !validPostName(file.name) || !shaPattern.test(file.sha)) continue;
+          if (!file || !validPostName(file.name) || (!writer && file.type !== 'file')) continue;
+          const base = writer ? file : { en: file.sha, zh: null };
+          if ((!base.en && !base.zh) || languages.some(lang => base[lang] !== null && !shaPattern.test(base[lang]))) continue;
           const row = document.createElement('label');
           const radio = document.createElement('input');
           radio.type = 'radio';
           radio.name = 'published-post';
           radio.value = file.name;
-          radio.dataset.sha = file.sha;
           radio.checked = !list.childElementCount;
           const caption = document.createElement('span');
-          const heading = recentTitles.get(file.sha) || file.title;
+          const heading = recentTitles.get(base.en || base.zh) || file.title;
           caption.textContent = heading || file.name.replace(/\.md$/, '').replaceAll('_', ' ');
           radio.dataset.title = caption.textContent;
           const fileLabel = document.createElement('small');
-          fileLabel.textContent = file.name;
+          labelEditions(radio, fileLabel, base);
           caption.append(fileLabel);
           row.append(radio, caption);
           list.append(row);
@@ -1076,20 +1236,23 @@
       if (!connected() || !selected || loadPost.disabled || deleting) return;
       const version = ++libraryRequest;
       const name = selected.value;
-      const sha = selected.dataset.sha;
+      const base = versions(selected);
       deletePost.disabled = loadPost.disabled = list.disabled = true;
       libraryStatus.textContent = 'Opening post…';
       try {
-        const text = writer ? await writerApi('library', { name, sha })
-          : await request(repo + '/git/blobs/' + sha, { raw: true });
+        const posts = {};
+        await Promise.all(languages.filter(lang => base[lang]).map(async lang => {
+          const sha = base[lang];
+          const text = writer ? await writerApi('edition-library', { name, lang, sha })
+            : await request(repo + '/git/blobs/' + sha, { raw: true });
+          try { posts[lang] = parseFile(text); }
+          catch (error) {
+            if (error instanceof EditorError) throw error;
+            throw new EditorError('This file uses custom metadata. Edit it directly on GitHub.');
+          }
+        }));
         if (version !== libraryRequest || !library.open || !selected.isConnected) return;
-        let post;
-        try { post = parseFile(text); }
-        catch (error) {
-          if (error instanceof EditorError) throw error;
-          throw new EditorError('This file uses custom metadata. Edit it directly on GitHub.');
-        }
-        const loaded = loadEditor(name, post, sha);
+        const loaded = loadEditor(name, posts, base);
         library.close();
         if (loaded) title.focus();
       } catch (error) {
@@ -1111,11 +1274,25 @@
       const choice = list.querySelector('input:checked');
       if (!writer || !connected() || !choice || list.disabled || deleting || saving) return;
       // Freeze the file and version shown in the confirmation, not just its position.
-      deletion = { name: choice.value, sha: choice.dataset.sha, row: choice.closest('label') };
+      const base = versions(choice);
+      const paired = !!(base.en && base.zh);
+      deletion = { name: choice.value, base, row: choice.closest('label'), remove: paired ? null : 'both' };
+      byId('delete-editions').hidden = !paired;
+      for (const radio of byId('delete-editions').querySelectorAll('input')) radio.checked = false;
+      confirmDelete.disabled = paired;
+      confirmDelete.textContent = 'Delete post';
+      byId('delete-help').textContent = (paired ? 'Choose which version to remove.' : 'This removes the only published version.') +
+        ' GitHub keeps the file history.';
       byId('delete-title').textContent = choice.dataset.title;
       byId('delete-file').textContent = deletion.name;
       byId('delete-status').textContent = '';
       deleteDialog.showModal();
+    });
+    byId('delete-editions').addEventListener('change', event => {
+      if (!deletion || deleting) return;
+      deletion.remove = event.target.value;
+      confirmDelete.disabled = false;
+      confirmDelete.textContent = deletion.remove === 'both' ? 'Delete both' : 'Delete ' + languageName[deletion.remove];
     });
     cancelDelete.addEventListener('click', () => deleteDialog.close());
     deleteDialog.addEventListener('cancel', event => {
@@ -1124,18 +1301,29 @@
     deleteDialog.addEventListener('close', () => { deletion = null; });
     confirmDelete.addEventListener('click', async () => {
       if (!writer || !connected() || deleting || !deleteDialog.open || !deletion || !deletion.row.isConnected) return;
-      const { name, sha, row } = deletion;
+      const { name, base, row, remove } = deletion;
+      if (!remove) return;
       const version = ++libraryRequest;
       deleting = cancelDelete.disabled = confirmDelete.disabled = true;
       sessionCheck++;
       controls();
       byId('delete-status').textContent = 'Deleting this version from GitHub…';
       try {
-        const saved = await writerApi('delete-post', { name, sha, confirm: true });
-        if (!shaPattern.test(saved.commit?.sha)) throw new Error();
+        const saved = await writerApi('edition-delete', { name, base, remove, confirm: true });
+        if (!shaPattern.test(saved.commit?.sha) || languages.some(lang =>
+          remove === 'both' || lang === remove ? saved[lang] !== null : !shaPattern.test(saved[lang]))) throw new Error();
         deleteDialog.close();
-        row.remove();
-        recentTitles.delete(sha);
+        if (remove === 'both') row.remove();
+        else {
+          const radio = row.querySelector('input');
+          radio.checked = false;
+          labelEditions(radio, row.querySelector('small'), saved);
+          if (remove === 'en') {
+            radio.dataset.title = name.slice(0, -3).replaceAll('_', ' ');
+            row.querySelector('span').firstChild.textContent = radio.dataset.title;
+          }
+        }
+        recentTitles.delete(base.en || base.zh);
         // Nothing else is selected implicitly after removing a post.
         loadPost.disabled = deletePost.disabled = true;
         deletePost.hidden = !list.childElementCount;
@@ -1147,9 +1335,10 @@
           draft.checked = unsaved = true;
           syncName();
           clearResult();
-          showStatus('The published post was deleted. Your text is still here as a local draft.');
+          showStatus(remove === 'both' ? 'The published post was deleted. Your text is still here as a local draft.'
+            : 'The ' + languageName[remove] + ' version was deleted. This is a local backup. Reopen the remaining version to edit it.');
         }
-        followBuild(saved.commit.sha, null);
+        followBuild(saved.commit.sha, null, remove);
         if (!list.childElementCount) byId('cancel-library').focus();
         else list.querySelector('input').focus();
       } catch (error) {
@@ -1254,13 +1443,18 @@
       if (!receipt?.isConnected) return;
       const { name, sha } = tracked;
       const live = run?.status === 'completed' && run.conclusion === 'success';
-      receipt.replaceChildren(name ? 'Saved to GitHub. ' : 'Post deleted from GitHub. ');
+      const deleted = languageName[tracked.remove];
+      receipt.replaceChildren(name ? 'Saved to GitHub. ' : (deleted ? deleted + ' version' : 'Post') + ' deleted from GitHub. ');
       if (warning) receipt.append(warning);
       else if (live && !name) receipt.append('Removed from the site.');
       else receipt.append(runState(run, true));
       if (live && name) {
         const path = encodeURIComponent(name.slice(0, -3)) + '.html';
-        receipt.append(' · ', link('View post', 'https://seventianyu.github.io/content/' + path));
+        for (const lang of tracked.published) {
+          const label = tracked.published.length === 1 ? 'View post' : lang === 'en' ? 'View English' : '查看中文';
+          const folder = lang === 'zh' ? 'zh/content/' : 'content/';
+          receipt.append(' · ', link(label, 'https://seventianyu.github.io/' + folder + path));
+        }
       }
       receipt.append(' · ', run ? runLink(run) : link('GitHub Actions', viewer + '/actions'),
         ' · ', link('View commit', viewer + '/commit/' + sha));
@@ -1359,12 +1553,12 @@
       else if (authenticated && !refreshButton.disabled) checkDeployments();
     });
 
-    function followBuild(commit, name) {
+    function followBuild(commit, name, remove) {
       if (!writer) return followTokenBuild(commit, name);
       clearResult();
       const receipt = document.createElement('span');
       (name ? result : libraryStatus).replaceChildren(receipt);
-      tracked = { sha: commit, name, since: Date.now(), receipt };
+      tracked = { sha: commit, name, since: Date.now(), receipt, remove, published: languages.filter(filled) };
       rememberRun();
       requestVersion++;
       refreshButton.disabled = false;
@@ -1408,7 +1602,7 @@
       setTimeout(check, 12000);
     }
 
-    async function uploadPost(name, sha, encoded, intent) {
+    async function uploadPost(name, base, encoded, intent, enBytes) {
       // Stay under the request limit and split only on complete Base64 groups.
       const partSize = 3 * 1024 * 1024;
       const total = Math.ceil(encoded.length / partSize);
@@ -1416,7 +1610,7 @@
       for (let index = 0; index < total; index++) {
         if (total > 1) showStatus(`Uploading part ${index + 1} of ${total}…`);
         const content = encoded.slice(index * partSize, (index + 1) * partSize);
-        const response = await writerApi('posts', { intent, name, sha, upload, index, total, content });
+        const response = await writerApi('editions', { intent, name, base, upload, index, total, content, enBytes });
         if (index === total - 1) return response;
         if (response.pending !== true) throw new Error();
       }
@@ -1424,27 +1618,38 @@
 
     async function publishPost() {
       if (!online || saving || deleting || signingOut || body.readOnly || draft.checked) return;
-      const text = markdown();
-      if (!text) return;
+      capture();
+      syncName();
+      const requested = languages.filter(lang => filled(lang) || revision?.base[lang]);
+      if (!requested.length) return validateEdition(active);
+      if (!requested.includes(active)) showEdition(requested[0]);
+      for (const lang of requested) {
+        if (!filled(lang)) {
+          showEdition(lang);
+          showStatus('This version is already published. Restore its text or use Open published → Delete to remove it.', true);
+          return;
+        }
+        if (!validateEdition(lang)) return;
+      }
+      const texts = serializeEditions();
       const name = filename();
       if (!validPostName(name)) return;
-      if (/github_pat_[a-zA-Z0-9_]{20,}/.test(text) || (access && text.includes(access))) {
+      if (requested.some(lang => /github_pat_[a-zA-Z0-9_]{20,}/.test(texts[lang]) || (access && texts[lang].includes(access)))) {
         showStatus('This post appears to contain a GitHub token. Remove it before publishing.', true);
         return;
       }
-      const file = new Blob([text], { type: 'text/markdown;charset=utf-8' });
-      if (file.size > maxBytes) {
-        showStatus('This post exceeds 25 MiB. Use smaller images or link to separate image files.', true);
+      const enFile = new Blob([texts.en]), zhFile = new Blob([texts.zh]);
+      if (enFile.size > maxBytes || zhFile.size > maxBytes) {
+        showStatus('Each version must fit within 25 MiB. Use smaller images or link to separate image files.', true);
         return;
       }
+      const file = new Blob([enFile, zhFile]);
       if (!connected()) return signIn(true);
-      const expected = revision?.sha;
-      if (revision && !shaPattern.test(expected)) {
-        showStatus('Reopen the published post to check its version before saving.', true);
-        return;
-      }
-      if (imported && !revision && !confirm('Publish this local file as a new article? To update an existing post, cancel, open it in Open published and choose Import .md.')) return;
-      if (expected && revision.text === text) {
+      const base = revision?.base ?? { en: null, zh: null };
+      const expected = base.en || undefined;
+      if (imported && !revision && !confirm('Publish as a new article? To update an existing post, cancel, open it in Open published and choose Import .md.')) return;
+      if (revision && languages.every(lang => revision.texts[lang] === texts[lang])) {
+        unsaved = false;
         showStatus('This version is already saved on GitHub.');
         return;
       }
@@ -1469,15 +1674,17 @@
         if (!connected() || draft.checked) return;
         showStatus('Sending the post and images to GitHub…');
         submitting = true;
-        const saved = writer ? await uploadPost(name, expected, content, revision ? 'update' : 'create') : await request(path, { data: {
+        const saved = writer ? await uploadPost(name, base, content, revision ? 'update' : 'create', enFile.size) : await request(path, { data: {
           branch: 'main', message: (expected ? 'Update ' : 'Publish ') + name,
           sha: expected, content
         } });
-        if (!shaPattern.test(saved.content?.sha) || !shaPattern.test(saved.commit?.sha)) throw new Error();
-        revision = { name, sha: saved.content.sha, text };
+        const next = writer ? { en: saved.en, zh: saved.zh } : { en: saved.content?.sha, zh: null };
+        if (!shaPattern.test(saved.commit?.sha) || languages.some(lang =>
+          texts[lang] ? !shaPattern.test(next[lang]) : next[lang] !== null)) throw new Error();
+        revision = { name, base: next, texts };
         publicationDate.required = !!publicationDate.value;
         imported = false;
-        recentTitles.set(revision.sha, title.value.trim());
+        recentTitles.set(next.en || next.zh, (next.en ? editions.en : editions.zh).title.trim());
         customName = false;
         syncName();
         unsaved = false;

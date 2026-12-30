@@ -4,11 +4,12 @@ layout: default
 {% include pair.html item=page %}
 {% assign lang = page.lang | default: 'en' %}
 {% assign ui = site.data.ui[lang] %}
-{% if original %}
+{% assign primary = original | default: chinese %}
+{% if primary %}
 <main class="reading">
   <article>
     {% include article-heading.html %}
-    {% capture published_on %}{% include post-date.html item=original %}{% endcapture %}
+    {% capture published_on %}{% include post-date.html item=primary %}{% endcapture %}
     {% if published_on != empty %}
       <time class="publication-date" datetime="{{ published_on }}">{% if lang == 'zh-CN' %}{{ published_on | date: "%Y年%-m月%-d日" }}{% else %}{{ published_on | date: "%B %-d, %Y" }}{% endif %}</time>
     {% endif %}

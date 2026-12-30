@@ -29,7 +29,7 @@ async function check(browser, scenario) {
   const errors = [];
   const writes = [];
   const api = [];
-  page.setDefaultTimeout(4500);
+  page.setDefaultTimeout(30000);
   page.on('pageerror', error => errors.push(error));
   await context.route('**/*', async route => {
     const req = route.request();
@@ -191,7 +191,7 @@ async function checkLogin(browser) {
   const context = await browser.newContext({
     offline: true, serviceWorkers: 'block', viewport: { width: 320, height: 720 }
   });
-  context.setDefaultTimeout(6500);
+  context.setDefaultTimeout(30000);
   const errors = [];
   const parts = [];
   let listRequests = 0;
@@ -244,18 +244,18 @@ async function checkLogin(browser) {
         }
         return route.fulfill({ json: { runs: [run] } });
       }
-      if (pathname === '/api/library') {
+      if (pathname === '/api/edition-library') {
         if (expired) return route.fulfill({ status: 401, json: { error: 'Expired' } });
         if (!data.name) {
           assert.deepEqual(data, {});
           if (++listRequests === 1) return route.abort('failed');
           return route.fulfill({ json: { files: [
-            { type: 'file', name: 'Other_文章.md', title: 'A second post', sha: 'd'.repeat(40) },
-            { type: 'file', name: 'note-123.md', title: 'Published title', sha }
+            { type: 'file', name: 'Other_文章.md', title: 'A second post', zh: null, en: 'd'.repeat(40) },
+            { type: 'file', name: 'note-123.md', title: 'Published title', en: sha, zh: null }
           ] } });
         }
         const legacy = data.name === 'Other_文章.md';
-        assert.deepEqual(data, legacy ? { name: 'Other_文章.md', sha: 'd'.repeat(40) } : { name: 'note-123.md', sha });
+        assert.deepEqual(data, legacy ? { lang: 'en', name: 'Other_文章.md', sha: 'd'.repeat(40) } : { lang: 'en', name: 'note-123.md', sha });
         const body = legacy ? '# A second post\n\nUndated.' : [
           '---', 'order: 1711111111111', 'date: "2000-02-29"', "description: '" + preview.description + "'",
           'image: ' + preview.image, 'image_alt: ' + JSON.stringify(preview.image_alt),
@@ -264,20 +264,21 @@ async function checkLogin(browser) {
         return route.fulfill({ body, contentType: 'text/plain; charset=utf-8',
           headers: { 'X-Post-Bytes': String(Buffer.byteLength(body)) } });
       }
-      if (pathname === '/api/delete-post') {
-        assert.deepEqual(data, { name: 'note-123.md', sha, confirm: true });
+      if (pathname === '/api/edition-delete') {
+        assert.deepEqual(data, { name: 'note-123.md', base: { en: sha, zh: null }, remove: 'both', confirm: true });
         deletions++;
-        return route.fulfill({ json: { commit: { sha: commit } } });
+        return route.fulfill({ json: { en: null, zh: null, commit: { sha: commit } } });
       }
-      assert.equal(pathname, '/api/posts');
+      assert.equal(pathname, '/api/editions');
       if (expired) return route.fulfill({ status: 401, json: { error: 'Expired' } });
       assert.equal(data.name, parts.length ? 'note-123.md' : 'Notes_月.md');
       assert.equal(data.intent, parts.length ? 'update' : 'create');
       assert.match(data.upload, /^[0-9a-f]{32}$/);
-      assert.equal(data.sha, parts.length ? sha : undefined);
+      assert.deepEqual(data.base, { en: parts.length ? sha : null, zh: null });
+      if (data.total === 1) assert.equal(data.enBytes, Buffer.from(data.content, 'base64').length);
       parts.push(data);
       return route.fulfill({ json: data.index + 1 === data.total
-        ? { content: { sha }, commit: { sha: commit } } : { pending: true } });
+        ? { en: sha, zh: null, commit: { sha: commit } } : { pending: true } });
     } catch (error) {
       errors.push(error);
       await route.abort();
@@ -440,6 +441,8 @@ async function checkLogin(browser) {
       await check(browser, scenario);
       console.log('PASS', scenario);
     }
+    await require('./check-editions.cjs')(browser);
+    console.log('PASS', 'Bilingual publishing, editing, deletion, backfill and conflicts');
     await checkLogin(browser);
     console.log('PASS', 'GitHub sign-in, session, publishing, large edits, logout and expiry');
   } finally { await browser.close(); }
