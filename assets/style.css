@@ -78,7 +78,10 @@ button {
   border-left: 1px solid var(--rule);
 }
 /* Scale the glyphs with the navigation type. 文 A has denser strokes. */
-.language svg { width: 1.2em; height: 1.2em; }
+.language svg { width: 1.2em; height: 1.2em; color: var(--ink); }
+/* The link's lang describes the destination. Highlight the document language. */
+html:lang(zh) .language .glyph-zh,
+html:lang(en) .language .glyph-en { color: var(--underline); }
 [aria-current], [aria-pressed="true"] { color: var(--ink); font-weight: 500; }
 [aria-current]::after, .filters::after {
   content: "";
@@ -395,6 +398,7 @@ html:lang(zh) .prose td { overflow-wrap: normal; }
 html:lang(zh) .date-sort label { min-width: 5em; }
 
 @media (hover: hover) {
+  .language:hover { --underline: var(--accent); }
   #theme-reset:hover { color: var(--accent); }
   a:hover, button:hover, .prose a:hover, .appendix summary:hover { color: var(--accent); }
   .date-sort label:hover { color: var(--accent); }
