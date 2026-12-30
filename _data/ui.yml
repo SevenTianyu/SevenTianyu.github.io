@@ -3,7 +3,6 @@ en:
   home: Home
   writing: Writing
   about: About
-  switch: 中文
   switch_label: 切换到中文
   system: Use system theme
   theme: Switch theme
@@ -31,7 +30,6 @@ zh-CN:
   home: 首页
   writing: 文章
   about: 关于
-  switch: English
   switch_label: Switch to English
   system: 跟随系统主题
   theme: 切换主题
